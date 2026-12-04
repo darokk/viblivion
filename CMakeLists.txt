@@ -193,16 +193,25 @@ else()
         set(TES4_FFMPEG_TARGET linux-${CMAKE_SYSTEM_PROCESSOR})
         set(TES4_SO .so)
     endif()
-    set(FFMPEG_DIR ${CMAKE_SOURCE_DIR}/toolchain/ffmpeg-${TES4_FFMPEG_TARGET} CACHE PATH "build_ffmpeg.sh prefix")
-    if(NOT EXISTS ${FFMPEG_DIR}/include/libavcodec/avcodec.h)
-        message(FATAL_ERROR "no FFmpeg in ${FFMPEG_DIR}: run toolchain/tools/build_ffmpeg.sh ${TES4_FFMPEG_TARGET} ${FFMPEG_DIR}")
+    if(TES4_STATIC_DEPS OR APPLE)
+        set(FFMPEG_DIR ${CMAKE_SOURCE_DIR}/toolchain/ffmpeg-${TES4_FFMPEG_TARGET} CACHE PATH "build_ffmpeg.sh prefix")
+        if(NOT EXISTS ${FFMPEG_DIR}/include/libavcodec/avcodec.h)
+            message(FATAL_ERROR "no FFmpeg in ${FFMPEG_DIR}: run toolchain/tools/build_ffmpeg.sh ${TES4_FFMPEG_TARGET} ${FFMPEG_DIR}")
+        endif()
+        set(FFMPEG_LIBRARIES ${FFMPEG_DIR}/lib/libavformat${TES4_SO} ${FFMPEG_DIR}/lib/libavcodec${TES4_SO}
+            ${FFMPEG_DIR}/lib/libavutil${TES4_SO} ${FFMPEG_DIR}/lib/libswscale${TES4_SO})
+        set(FFMPEG_INCLUDE_DIRS ${FFMPEG_DIR}/include)
+    else()
+        # Linux dev builds: the system FFmpeg (pkg_check_modules sets FFMPEG_INCLUDE_DIRS too).
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswscale)
+        set(FFMPEG_LIBRARIES PkgConfig::FFMPEG)
     endif()
-    set(FFMPEG_INCLUDE_DIRS ${FFMPEG_DIR}/include)
-    set(FFMPEG_LIBRARIES ${FFMPEG_DIR}/lib/libavformat${TES4_SO} ${FFMPEG_DIR}/lib/libavcodec${TES4_SO}
-        ${FFMPEG_DIR}/lib/libavutil${TES4_SO} ${FFMPEG_DIR}/lib/libswscale${TES4_SO})
 endif()
 set_property(SOURCE ${TES4_FFMPEG_FILES} APPEND PROPERTY COMPILE_DEFINITIONS TES4_FFMPEG)
-set_property(SOURCE ${TES4_FFMPEG_FILES} APPEND PROPERTY INCLUDE_DIRECTORIES ${FFMPEG_INCLUDE_DIRS})
+if(APPLE OR WIN32 OR NX OR TES4_STATIC_DEPS)
+  set_property(SOURCE ${TES4_FFMPEG_FILES} APPEND PROPERTY INCLUDE_DIRECTORIES ${FFMPEG_INCLUDE_DIRS})
+endif()
 
 # src/RHI and its Vulkan backend are not in the vcprojs: C++17 with the vendored Vulkan headers, volk and VMA, as in
 # build_x64.py. Vulkan entry points come through volk (SDL's loader in TES4_SDL builds); nothing links libvulkan.

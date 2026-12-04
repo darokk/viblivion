@@ -650,7 +650,7 @@ void ContainerMenu::DoClick(SInt32 aiID, Tile* apTarget)
             else if (pitem->GetCount() >= iInventoryAskQuantityAt.uValue.i)
             {
                 bWaitingForQuantity = true;
-                QuantityMenu::Create(ContainerMenu::iNumberItemschoose, 0x33, (Tile*)psource, pitem->GetCount(), 0);
+                QuantityMenu::Create(ContainerMenu::iNumberItemschoose, 0x33, apTarget, pitem->GetCount(), 0);
                 delete pitem;
                 return;
             }

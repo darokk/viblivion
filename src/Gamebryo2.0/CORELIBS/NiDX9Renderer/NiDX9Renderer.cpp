@@ -1987,12 +1987,17 @@ bool NiDX9Renderer::InitializePresentParams(void* kWndDevice, UInt32 uiWidth, UI
             kD3DPresentParams.BackBufferHeight,
             &kD3DPresentParams.FullScreen_RefreshRateInHz))
         {
+#if defined(TES4_PTR64) && defined(TES4_SDL) && !defined(__SWITCH__)
+            // Fullscreen is a borderless window over the desktop that Present scales into: any size works.
+            kD3DPresentParams.FullScreen_RefreshRateInHz = 0;
+#else
             SetRendererCreateError("Creation failed: Could not match desired "
                 "fullscreen mode");
             Warning("NiDX9Renderer::Initialize> Could not find "
                 "matching fullscreen display mode\n");
 
             return false;
+#endif
         }
 
         if (uiRequestedRefresh

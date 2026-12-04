@@ -62,6 +62,7 @@ public:
     // Name & args src: OR PDB.
     // FUNCTION PC1.2.1 0x00571F90 XB1.2.1 ? PC1.2 0x00571EB0 PC1.1 0x00565250 PC1.0 0x00565430 XB1.0 ?.
     static DebugText* Instance(bool abCreate);
+    static void DrawFrameCounter();
     // Deletes the debug text owner.
     // Name src: OR PDB.
     // FUNCTION PC1.2.1 0x00572D90 XB1.2.1 ? PC1.2 0x00572CB0 PC1.1 0x00566030 PC1.0 0x00566210 XB1.0 ?.

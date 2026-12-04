@@ -58,6 +58,32 @@ namespace port
         SDL_GetWindowBordersSize(s_pWindow, &aiTop, &aiLeft, &iBottom, &iRight);
     }
 
+    // [Display] iLocation X/Y count from the primary display's corner, as on Windows; X11's desktop origin is the
+    // leftmost monitor's.
+    static void PrimaryOrigin(int& aiX, int& aiY)
+    {
+        SDL_Rect kBounds;
+        aiX = aiY = 0;
+        if (SDL_GetDisplayBounds(0, &kBounds) == 0)
+        {
+            aiX = kBounds.x;
+            aiY = kBounds.y;
+        }
+    }
+
+    // The display holding a desktop point, else the primary (a monitor since unplugged).
+    static int DisplayAt(int aiX, int aiY)
+    {
+        SDL_Point kPoint = { aiX, aiY };
+        SDL_Rect kBounds;
+        for (int i = 0; i < SDL_GetNumVideoDisplays(); i++)
+        {
+            if (SDL_GetDisplayBounds(i, &kBounds) == 0 && SDL_PointInRect(&kPoint, &kBounds))
+                return i;
+        }
+        return 0;
+    }
+
     void* CreateMainWindow(const char* apTitle, void* ahInstance, const WindowCallbacks& akCallbacks)
     {
         s_kCallbacks = akCallbacks;
@@ -113,9 +139,10 @@ namespace port
             PortLog("SDL_CreateWindow: %s\n", SDL_GetError());
             return 0;
         }
-        int iLeft, iTop;
+        int iLeft, iTop, iOriginX, iOriginY;
         FrameBorders(iLeft, iTop);
-        SDL_SetWindowPosition(s_pWindow, iLeft, iTop);
+        PrimaryOrigin(iOriginX, iOriginY);
+        SDL_SetWindowPosition(s_pWindow, iOriginX + iLeft, iOriginY + iTop);
 #ifdef __APPLE__
         SDL_RaiseWindow(s_pWindow);   // a process started from a shell is not activated; Windows focuses a new window
 #endif
@@ -172,13 +199,16 @@ namespace port
         // iSize is in pixels, SDL window sizes in points.
         float fDensity = PixelDensity();
         int iW = (int)((float)auiWidth / fDensity + 0.5f), iH = (int)((float)auiHeight / fDensity + 0.5f);
-        int iX = aiX, iY = aiY;
+        int iX, iY;
+        PrimaryOrigin(iX, iY);
+        iX += aiX;
+        iY += aiY;
         int iTop = 0, iLeft = 0, iBottom = 0, iRight = 0;
         SDL_GetWindowBordersSize(s_pWindow, &iTop, &iLeft, &iBottom, &iRight);
 #ifndef __SWITCH__
         SDL_Rect kUsable;
-        int iDisplay = SDL_GetWindowDisplayIndex(s_pWindow);
-        if (iW > 0 && iH > 0 && SDL_GetDisplayUsableBounds(iDisplay < 0 ? 0 : iDisplay, &kUsable) == 0)
+        int iDisplay = DisplayAt(iX, iY);
+        if (iW > 0 && iH > 0 && SDL_GetDisplayUsableBounds(iDisplay, &kUsable) == 0)
         {
             int iMaxW = kUsable.w - iLeft - iRight, iMaxH = kUsable.h - iTop - iBottom;
             if (iMaxW > 0 && iMaxH > 0 && (iW > iMaxW || iH > iMaxH))
@@ -209,11 +239,7 @@ namespace port
         SDL_SetWindowSize(s_pWindow, iW, iH);
 #ifndef __SWITCH__
         if (abCentre)
-        {
-            int iDisplay = SDL_GetWindowDisplayIndex(s_pWindow);
-            SDL_SetWindowPosition(s_pWindow, SDL_WINDOWPOS_CENTERED_DISPLAY(iDisplay < 0 ? 0 : iDisplay),
-                SDL_WINDOWPOS_CENTERED_DISPLAY(iDisplay < 0 ? 0 : iDisplay));
-        }
+            SDL_SetWindowPosition(s_pWindow, SDL_WINDOWPOS_CENTERED_DISPLAY(iDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(iDisplay));
         else
 #endif
             SDL_SetWindowPosition(s_pWindow, iX + iLeft, iY + iTop);
@@ -380,9 +406,10 @@ namespace port
                 case SDL_WINDOWEVENT_MOVED:
                     if (s_kCallbacks.pfnMoved)
                     {
-                        int iLeft, iTop;
+                        int iLeft, iTop, iOriginX, iOriginY;
                         FrameBorders(iLeft, iTop);
-                        s_kCallbacks.pfnMoved(e.window.data1 - iLeft, e.window.data2 - iTop);
+                        PrimaryOrigin(iOriginX, iOriginY);
+                        s_kCallbacks.pfnMoved(e.window.data1 - iLeft - iOriginX, e.window.data2 - iTop - iOriginY);
                     }
                     break;
                 }

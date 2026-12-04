@@ -1,4 +1,4 @@
-// Framerate unlock with fixed-step, interpolated physics. Built only with TES4_FPS_UNLOCK.
+// Frame cap and optional framerate unlock with fixed-step, interpolated physics.
 //
 // INI keys (defaults shown):
 //   [Display] iMaxFPS=0                frame cap; 0 = uncapped (vsync via iPresentInterval still applies)
@@ -26,6 +26,14 @@
 #ifndef FPSUNLOCK_H
 #define FPSUNLOCK_H
 
+#if defined(TES4_PTR64) || defined(TES4_FPS_UNLOCK)
+namespace FpsUnlock
+{
+    // Main::OnIdle, before the frame timer sample: waits out the iMaxFPS period.
+    void LimitFrame();
+}
+#endif
+
 #ifdef TES4_FPS_UNLOCK
 
 #include "Types.h"
@@ -37,8 +45,6 @@ namespace FpsUnlock
     void Init();
     // After INI load and bhkWorld::iUpdateType: picks the physics mode.
     void ApplyPhysicsSettings();
-    // Main::OnIdle, before the frame timer sample: waits out the iMaxFPS period.
-    void LimitFrame();
     // Main::OnIdle, after the frame's physics steps are planned.
     void FrameStats(float afGameDelta, UInt32 auiPhysicsSteps);
     // Renderer::Init: iRefreshRate if the display has it at this resolution, else 0 (driver default).

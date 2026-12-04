@@ -13,7 +13,7 @@
 
 // Enum src: OR PDB
 // Type location src: inferred.
-enum SCRIPT_PARAM_TYPE
+enum SCRIPT_PARAM_TYPE : SInt32   // fixed: OBSE's parameter bit masks are values outside the listed range
 {
     SCRIPT_PARAM_CHAR = 0,
     SCRIPT_PARAM_INT = 1,

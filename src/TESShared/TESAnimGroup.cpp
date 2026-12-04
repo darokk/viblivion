@@ -637,7 +637,8 @@ TESAnimGroup::TESAnimGroup(UInt16 asType)
 // FUNCTION PC1.2.1 0x0051AC80 XB1.2.1 0x82269690 PC1.2 0x0051AED0 PC1.1 0x00510100 PC1.0 0x00510660 XB1.0 ?.
 bool TESAnimGroup::IsAttackAction(UInt16 asGroup)
 {
-    if (asGroup == 0xFF)
+    // An empty section holds 0xFF or 0xFFFF, both past the end of animGroupInfo.
+    if (GetType(asGroup) >= ANIM_GROUP_COUNT)
         return false;
     ANIM_GROUP_ACTION_TYPE eType = animGroupInfo[GetType(asGroup)].eAction;
     return eType == AGAT_ATTACK_POWER || eType == AGAT_ATTACK || eType == AGAT_ATTACK_BOW || eType == AGAT_BLOCK_ATTACK;
@@ -647,7 +648,7 @@ bool TESAnimGroup::IsAttackAction(UInt16 asGroup)
 // FUNCTION PC1.2.1 0x0051ACC0 XB1.2.1 0x822696F8 PC1.2 0x0051AF10 PC1.1 0x00510140 PC1.0 0x005106A0 XB1.0 ?.
 bool TESAnimGroup::IsPowerAttackAction(UInt16 asGroup)
 {
-    if (asGroup == 0xFF)
+    if (GetType(asGroup) >= ANIM_GROUP_COUNT)
         return false;
     return animGroupInfo[GetType(asGroup)].eAction == AGAT_ATTACK_POWER;
 }

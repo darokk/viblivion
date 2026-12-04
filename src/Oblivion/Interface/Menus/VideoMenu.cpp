@@ -864,6 +864,7 @@ VideoMenu::~VideoMenu()
 }
 
 #ifdef TES4_PTR64
+extern SettingT<INISettingCollection> bShowFPS;
 extern SettingT<INISettingCollection> iMaxFPS;
 extern SettingT<INISettingCollection> iSceneScale;
 extern SettingT<INISettingCollection> iMaxAnisotropy;
@@ -878,7 +879,7 @@ extern SettingT<GameSettingCollection> sNormal;
 enum PortRow
 {
     ROW_WINDOW, ROW_VSYNC, ROW_FPS, ROW_SCALE, ROW_FOV, ROW_ANISO, ROW_LODRANGE, ROW_GRASS, ROW_SHADOWMAP, ROW_ADAPTIVE,
-    ROW_UISCALE, ROW_COUNT
+    ROW_UISCALE, ROW_SHOW_FPS, ROW_COUNT
 };
 static const SInt32 kiPortFirstID = 49;
 static const SInt32 kiRetailRows = 27;
@@ -900,6 +901,7 @@ static const PortRowInfo kaPortRows[ROW_COUNT] = {
     {"shadowmap", "Shadow Map", false},
     {"adaptive", "Adaptive Res.", false},
     {"uiscale", "UI Scale", false},
+    {"showfps", "Show FPS", false},
 };
 static const UInt32 kauiFpsSteps[] = {0, 30, 40, 45, 60, 75, 90, 120, 144, 165, 240};
 static const UInt32 kauiScaleSteps[] = {50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100};
@@ -915,6 +917,10 @@ static SInt32 s_iWindowMode;
 
 static bool PortRowShown(SInt32 aiRow)
 {
+#ifndef TES4_FPS_UNLOCK
+    if (aiRow == ROW_SCALE || aiRow == ROW_ADAPTIVE)
+        return false;
+#endif
 #ifdef __SWITCH__
     return !kaPortRows[aiRow].bDesktopOnly;   // the console's output is the whole screen, synced to it
 #else
@@ -1016,6 +1022,7 @@ static const VideoRow kaVideoRows[] = {
     {0, 0, ROW_WINDOW},
     {0, 0, ROW_VSYNC},
     {0, 0, ROW_FPS},
+    {0, 0, ROW_SHOW_FPS},
     {0, 0, ROW_ADAPTIVE},
     {"antialias", "video_antialias_rect", -1},
     {"hdr", "video_hdr_button", -1},
@@ -1208,14 +1215,22 @@ void VideoMenu::SetPortRowText()
         case ROW_VSYNC:
             pText = Renderer::iPresentInterval.uValue.u ? sOnButtonText.uValue.str : sOffButtonText.uValue.str;
             break;
+        case ROW_SHOW_FPS:
+            pText = bShowFPS.uValue.b ? sOnButtonText.uValue.str : sOffButtonText.uValue.str;
+            break;
         case ROW_FPS:
             snprintf(ac, sizeof(ac), "%u", iMaxFPS.uValue.u);
             if (!iMaxFPS.uValue.u)
                 pText = sOff.uValue.str;
             break;
+#ifdef TES4_FPS_UNLOCK
         case ROW_SCALE:
             snprintf(ac, sizeof(ac), "%d%%", FpsUnlock::ClampSceneScale(iSceneScale.uValue.i));
             break;
+        case ROW_ADAPTIVE:
+            pText = bAdaptiveResolution.uValue.b ? sOnButtonText.uValue.str : sOffButtonText.uValue.str;
+            break;
+#endif
         case ROW_FOV:
             snprintf(ac, sizeof(ac), "%.0f", SceneGraph::fDefaultFOV.uValue.f);
             break;
@@ -1240,9 +1255,8 @@ void VideoMenu::SetPortRowText()
         case ROW_UISCALE:
             snprintf(ac, sizeof(ac), "%d%%", (int)(InterfaceManager::QUIScale() * 100.0f + 0.5f));
             break;
-        case ROW_ADAPTIVE:
-            pText = bAdaptiveResolution.uValue.b ? sOnButtonText.uValue.str : sOffButtonText.uValue.str;
-            break;
+        default:
+            continue;
         }
         pMenu->Set(PortRowTrait(i), pText);
     }
@@ -1264,9 +1278,13 @@ bool VideoMenu::DoPortClick(SInt32 aiID)
         Renderer::iPresentInterval.uValue.u = Renderer::iPresentInterval.uValue.u ? 0 : 1;
         rhi::SetVSync(Renderer::iPresentInterval.uValue.u ? 1 : 0);
         break;
-    case ROW_FPS:
-        iMaxFPS.uValue.u = STEP(kauiFpsSteps, iMaxFPS.uValue.u, bUp);   // FpsUnlock::LimitFrame reads it each frame
+    case ROW_SHOW_FPS:
+        bShowFPS.uValue.b = !bShowFPS.uValue.b;
         break;
+    case ROW_FPS:
+        iMaxFPS.uValue.u = STEP(kauiFpsSteps, iMaxFPS.uValue.u, bUp);
+        break;
+#ifdef TES4_FPS_UNLOCK
     case ROW_SCALE:
     {
         // Live from the next frame; adaptive resolution stays at or below it.
@@ -1276,6 +1294,10 @@ bool VideoMenu::DoPortClick(SInt32 aiID)
             FpsUnlock::FreeSceneTarget(iOld);
         break;
     }
+    case ROW_ADAPTIVE:
+        bAdaptiveResolution.uValue.b = !bAdaptiveResolution.uValue.b;
+        break;
+#endif
     case ROW_FOV:
         SceneGraph::fDefaultFOV.uValue.f = (float)STEP(kauiFovSteps, (UInt32)(SceneGraph::fDefaultFOV.uValue.f + 0.5f), bUp);
         break;
@@ -1306,9 +1328,8 @@ bool VideoMenu::DoPortClick(SInt32 aiID)
             pInterface->UpdateScreenShape(0, 0);
         break;
     }
-    case ROW_ADAPTIVE:
-        bAdaptiveResolution.uValue.b = !bAdaptiveResolution.uValue.b;   // FpsUnlock reads it each second
-        break;
+    default:
+        return false;
     }
     SetPortRowText();
     return true;
@@ -1741,12 +1762,15 @@ void VideoMenu::DoClick(SInt32 aiID, Tile* apTarget)
         kRes.uiHeight = 0;
         Renderer::iPresentInterval.uValue.u = 1;
         rhi::SetVSync(1);
+        bShowFPS.uValue.b = false;
         iMaxFPS.uValue.u = 0;
         SceneGraph::fDefaultFOV.uValue.f = 75.0f;
         iMaxAnisotropy.uValue.i = 0;
         rhi::SetAnisotropy(0);
 #ifndef __SWITCH__ // the Switch keeps its preset's scale and LOD
+#ifdef TES4_FPS_UNLOCK
         iSceneScale.uValue.i = 100;
+#endif
         uGridDistantCount.uValue.u = 25;
         uGridDistantTreeRange.uValue.u = 15;
         iMinGrassSize.uValue.i = 80;

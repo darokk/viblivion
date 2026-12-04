@@ -416,6 +416,10 @@ SettingT<INISettingCollection> Controls::bBackgroundKeyboard("bBackground Keyboa
 // DEST PC1.2.1 0x00A16490 XB1.2.1 ? PC1.2 0x00A161B0 PC1.1 0x009EF010 PC1.0 0x009DD9C0 XB1.0 ?.
 // GLOBAL PC1.2.1 0x00B02C3C XB1.2.1 ? PC1.2 0x00B02C3C PC1.1 0x00AEA9D0 PC1.0 0x00AD50C0 XB1.0 ?. Name src: OR PDB
 SettingT<INISettingCollection> Controls::bBackgroundMouse("bBackground Mouse:Controls", false);
+#ifdef TES4_PTR64
+// The console's key as a DirectInput code (41, the key left of 1); for layouts where that key is awkward.
+SettingT<INISettingCollection> iConsoleKey("iConsoleKey:Controls", 0x29);
+#endif
 // INIT PC1.2.1 0x009D8140 XB1.2.1 ? PC1.2 0x009D7E60 PC1.1 0x00999560 PC1.0 0x00998780 XB1.0 ?.
 // DEST PC1.2.1 0x00A164C0 XB1.2.1 ? PC1.2 0x00A161E0 PC1.1 0x009EF020 PC1.0 0x009DD9D0 XB1.0 ?.
 // GLOBAL PC1.2.1 0x00B02C44 XB1.2.1 ? PC1.2 0x00B02C44 PC1.1 0x00AEA9C0 PC1.0 0x00AD50B0 XB1.0 ?. Name src: OR PDB
@@ -841,7 +845,11 @@ SInt32 Controls::GetUserAction(USERACTIONS aeAction, TOGGLE_FLAGS aeToggleFlags)
             && ((GetPadButtonState(8) | GetPadButtonState(9)) & 0x10))
             return 1;
 #endif
+#ifdef TES4_PTR64
+        return GetKeyboardButton((UInt8)iConsoleKey.uValue.u, 1);
+#else
         return GetKeyboardButton(0x29, 1);
+#endif
     case UACTN_SCREENSHOT:
         return GetKeyboardButton(0xB7, 1);
     default:

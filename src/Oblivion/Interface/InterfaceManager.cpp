@@ -358,6 +358,9 @@ static void MenuCursorDelta(SInt32 aiX, SInt32 aiY, float& arfX, float& arfY)
     fAccel = fAccel > 0.0f && fAccel < 10.0f ? fAccel : 0.0f;
     float fRate = (float)(sqrt((double)aiX * aiX + (double)aiY * aiY) / fSeconds) / 1500.0f;
     float fGain = fSpeed * (1.0f + fAccel * (fRate < 2.0f ? fRate : 2.0f));
+    float fRes = InterfaceManager::GetRealScreenHeight() / 1080.0f;   // above 1080p, cross the screen as at 1080p
+    if (fRes > 1.0f)
+        fGain *= fRes;
     arfX = aiX * fGain;
     arfY = aiY * fGain;
 }
@@ -1098,6 +1101,22 @@ void InterfaceManager::UpdateCursor()
 #else
     SInt32 imouseX = pcontrols->GetMouseAxis(1);
     SInt32 imouseY = pcontrols->GetMouseAxis(2);
+#ifdef TES4_PTR64
+    {
+        // Mouse counts cross the screen as at 1080p: retail moved one pixel a count, slow at higher resolutions.
+        static float s_fRestX, s_fRestY;
+        float fBoost = InterfaceManager::GetRealScreenHeight() / 1080.0f;
+        if (fBoost > 1.0f)
+        {
+            s_fRestX += imouseX * fBoost;
+            s_fRestY += imouseY * fBoost;
+            imouseX = (SInt32)s_fRestX;
+            imouseY = (SInt32)s_fRestY;
+            s_fRestX -= imouseX;
+            s_fRestY -= imouseY;
+        }
+    }
+#endif
 #endif
     Tile* pTile = pCursor;
     NiAVObject* pModel = pTile->GetModel();

@@ -878,9 +878,10 @@ void Renderer::FollowDrawableSize()
     if (!FollowsDrawable() || !port::GetDrawableSize(uiW, uiH) || uiW < 64 || uiH < 64
         || ((SInt32)uiW == Renderer::iScreenWidth && (SInt32)uiH == Renderer::iScreenHeight))
         return;
-    if (!bWindowFull)
+    if (!bWindowFull && !bNativeResolution.uValue.b)
     {
-        // The window's size is the one to restore next time.
+        // A custom window's size is the one to restore next time; a native window's is the desktop's usable area,
+        // which as iSize would be a resolution no display has (1920x1001).
         Renderer::iINIScreenWidth.uValue.u = s_uiWindowW = uiW;
         Renderer::iINIScreenHeight.uValue.u = s_uiWindowH = uiH;
     }

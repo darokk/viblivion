@@ -42,17 +42,18 @@ For a Visual Studio edition other than Community, edit the path in toolchain/vcv
 
 ### Linux
 
-clang, lld, CMake, Ninja, and the SDL2 and OpenAL Soft (1.23 or later) development packages.
+clang, lld, CMake, Ninja, pkg-config, and the SDL2, OpenAL Soft (1.23 or later) and FFmpeg (libavformat, libavcodec,
+libavutil, libswscale) development packages.
 
 ```
-toolchain/tools/build_ffmpeg.sh linux-$(uname -m) "$PWD/toolchain/ffmpeg-linux-$(uname -m)"
 python3 -I toolchain/tools/get_deps.py
 cmake -G Ninja -B build/linux -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-ninja -C build/linux Oblivion
+cmake --build build/linux --target Oblivion
 ```
 
 Release builds link SDL2, OpenAL Soft and glslang statically and need only glibc 2.35: in an ubuntu:22.04 container,
-run toolchain/linux/install-deps.sh and toolchain/tools/build_deps.sh linux, then add
+run toolchain/linux/install-deps.sh, toolchain/tools/build_deps.sh linux and
+toolchain/tools/build_ffmpeg.sh linux-$(uname -m) "$PWD/toolchain/ffmpeg-linux-$(uname -m)", then add
 -DTES4_STATIC_DEPS=$PWD/build/linux-deps to the cmake line.
 
 ### macOS (Apple silicon)
@@ -112,6 +113,7 @@ all of these.
 Most settings change in-game, in the Video and Controls menus. Oblivion.ini keys added by the port:
 
 - [Display] iMaxFPS=0: frame cap, 0 for none
+- [Display] bShowFPS=0: show rolling FPS and average frame time in the top-right corner
 - [Display] iRefreshRate=0: fullscreen refresh rate in Hz, 0 for the driver default
 - [Display] bNativeResolution=1: render at the display's own resolution
 - [Display] iSceneScale=100: resolution scale in percent
@@ -133,6 +135,7 @@ Most settings change in-game, in the Video and Controls menus. Oblivion.ini keys
 - [Controls] bPadTiltRun=1, fPadRunThreshold=0.75: a light tilt walks, past the threshold runs; 0 leaves it to Always
   Run
 - [Controls] fMenuCursorSpeed=1.5, fMenuCursorAccel=1: menu mouse cursor speed and acceleration
+- [Controls] iConsoleKey=41: the console's key as a DirectInput code (41 is the key left of 1)
 - [HAVOK] bPhysicsInterpolation=1: fixed-step physics drawn with interpolation, when iUpdateType=0
 
 On Switch, bNativeResolution is 0 and bAdaptiveResolution 1, plus:

@@ -1,5 +1,7 @@
 // File src: OR PDB (W:/Altar/Oblivion/Sources/Oblivion/Interface/DebugText.cpp).
 #include "TESShared/MessageHandler.h"
+#include <deque>
+#include "Gamebryo2.0/CORELIBS/NiMain/NiRenderer.h"
 #ifdef TES4_FPS_UNLOCK
 #include "FpsUnlock.h"
 #endif
@@ -39,6 +41,93 @@ SettingT<INISettingCollection> iDebugTextFont("iDebugTextFont:Menu", 3);
 // DEST PC1.2.1 0x00A24280 XB1.2.1 ? PC1.2 0x00A23FA0 PC1.1 0x009F9590 PC1.0 0x009E7F10 XB1.0 ?.
 // GLOBAL PC1.2.1 0x00B12DAC XB1.2.1 ? PC1.2 0x00B12DAC PC1.1 0x00AFA870 PC1.0 0x00AE1320 XB1.0 ?. Name src: OR PDB
 SettingT<INISettingCollection> xDebugTextColor("rDebugTextColor:Menu", (SInt32)0xFFFBE9FF);
+
+SettingT<INISettingCollection> bShowFPS("bShowFPS:Display", false);
+static bool bPrintingFrameCounter;
+struct FrameSample
+{
+    LONGLONG ticks;
+    UInt32 frame;
+};
+
+// The counter in two halves around the bar, so the bar stays put as the numbers change width.
+static void PrintFrameCounter(float afBarX, float afGap, float afY, const char* apFps, const char* apMs)
+{
+    Interface::Print(apFps, afBarX - afGap, afY, 3, -1);
+    Interface::Print(apMs, afBarX, afY, 1, -1);
+}
+
+void DebugText::DrawFrameCounter()
+{
+    static float lastX, lastGap;
+    static bool sampling;
+    if (!bShowFPS.uValue.b && !sampling)
+        return;
+
+    static std::deque<FrameSample> history;
+    static LARGE_INTEGER frequency;
+    static LONGLONG lastRefresh;
+    const float y = 26.0f;
+    if (!bShowFPS.uValue.b)
+    {
+        if (lastX)
+            PrintFrameCounter(lastX, lastGap, y, "", "");
+        history.clear();
+        lastX = 0;
+        lastRefresh = 0;
+        sampling = false;
+        return;
+    }
+
+    NiRenderer* renderer = NiRenderer::GetRenderer();
+    if (!renderer || Renderer::GetScreenWidth() <= 0 || Renderer::GetScreenHeight() <= 0)
+        return;
+    if (!frequency.QuadPart && !QueryPerformanceFrequency(&frequency))
+        return;
+    sampling = true;
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    // EndAndDisplayFrame advances this ID after a successful display on every renderer.
+    const UInt32 frame = renderer->GetFrameID();
+    if (!history.empty() && frame < history.back().frame)
+        history.clear();
+    if (history.empty() || history.back().frame != frame)
+    {
+        FrameSample sample = { now.QuadPart, frame };
+        history.push_back(sample);
+    }
+    const LONGLONG cutoff = now.QuadPart - 3 * frequency.QuadPart;
+    while (history.size() >= 2 && history[1].ticks <= cutoff)
+        history.pop_front();
+    if (history.size() < 2 || now.QuadPart - lastRefresh < frequency.QuadPart / 2)
+        return;
+    const double elapsedMs = (history.back().ticks - history.front().ticks) * 1000.0 / frequency.QuadPart;
+    const UInt32 frames = frame - history.front().frame;
+    if (elapsedMs <= 0 || !frames)
+        return;
+    lastRefresh = now.QuadPart;
+    const double meanMs = elapsedMs / frames;
+    char fps[40], ms[40];
+    sprintf(fps, "%.1f FPS", 1000.0 / meanMs);
+    sprintf(ms, "|  %.2f ms avg", meanMs);
+
+    // The bar sits a widest frame time in from the right edge, two spaces after the FPS.
+    Font* font = FontManager::Instance()->GetFont(3 - 1);
+    float widest = 0.0f, spaced = 0.0f, unspaced = 0.0f, height = 0.0f;
+    font->GetStringDimensions("|  888.88 ms avg", widest, height, -1, 2147483648.0f, false, 0);
+    font->GetStringDimensions("|  |", spaced, height, -1, 2147483648.0f, false, 0);
+    font->GetStringDimensions("||", unspaced, height, -1, 2147483648.0f, false, 0);
+    const float aspectScale = 0.75f * Renderer::GetScreenWidth() / Renderer::GetScreenHeight();
+    const float x = 640.0f + (InterfaceManager::GetScreenWidth() * 0.5f - 16.0f - widest) / aspectScale;
+    const float gap = (spaced - unspaced) / aspectScale;
+    if (lastX && (lastX != x || lastGap != gap))
+        PrintFrameCounter(lastX, lastGap, y, "", "");
+    bPrintingFrameCounter = true;
+    PrintFrameCounter(x, gap, y, fps, ms);
+    bPrintingFrameCounter = false;
+    lastX = x;
+    lastGap = gap;
+}
 
 // FUNCTION PC1.2.1 0x00571F70 XB1.2.1 0x826176E0 PC1.2 0x00571E90 PC1.1 0x005651D0 PC1.0 0x005653B0 XB1.0 ?.
 
@@ -143,7 +232,7 @@ NiNode* DebugText::CreateDebugText(const char* apText, float afX, float afY, SIn
     if (!*apText)
         return 0;
     MenuConsole* pmc = MenuConsole::Instance(true);
-    if (!pmc || !pmc->IsVisible())
+    if (!bPrintingFrameCounter && (!pmc || !pmc->IsVisible()))
     {
 #ifdef TES4_FPS_UNLOCK
         if (!(UInt8)InterfaceManager::Instance(false, true)->IsDebugTextVisible() && !FpsUnlock::bStatsPrinting)

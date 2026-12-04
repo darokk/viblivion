@@ -7007,6 +7007,7 @@ SInt32 TESObjectREFR::GetTargetType()
             else
                 return 9;
         }
+        return Interface::eNone;
     }
     case LIGH_ID:
         if (((TESObjectLIGH*)data.pObjectReference)->GetCanCarry())

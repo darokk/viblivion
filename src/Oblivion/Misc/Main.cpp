@@ -2383,8 +2383,10 @@ void Main::OnIdle()
     if (!XNotifyListener::Instance()->XUIIsUp())
 #endif
     {
-#ifdef TES4_FPS_UNLOCK
+#if defined(TES4_PTR64) || defined(TES4_FPS_UNLOCK)
         FpsUnlock::LimitFrame();
+#endif
+#ifdef TES4_FPS_UNLOCK
         appTimer.UpdateHiRes();
         bhkWorld::SetDeltaTime(appTimer.fDelta, Main::bSceneIsComplex);
         FpsUnlock::FrameStats(appTimer.fDelta, bhkWorld::QSteps());
@@ -2646,6 +2648,7 @@ void Main::OnIdle()
     Interface::PreIdleStuff();
     Interface::Idle();
     Interface::PostIdleStuff();
+    DebugText::DrawFrameCounter();
     if (g_bShowLoadingAfterWait)
     {
         g_bShowLoadingAfterWait = false;
@@ -3417,7 +3420,7 @@ void Main::Swap()
         NiObjectGarbage::Update();
     }
 #else
-#ifdef TES4_GAMEPAD_UI
+#if defined(TES4_GAMEPAD_UI) && defined(TES4_FPS_UNLOCK)
     if (const char* pShot = FpsUnlock::QHarnessShot())
         ScreenShot::TakeScreenShot(pShot);
 #endif
@@ -6128,7 +6131,9 @@ void Main::ApplyImageSpaceParams()
         g_fSpeedTreeSpecMult = Renderer::fIniSISpecularMult.uValue.f;
         g_fSIEmitMult = Renderer::fIniSIEmmisiveMult.uValue.f;
     }
+#ifdef TES4_FPS_UNLOCK
     Main::ApplyBloomOverHDR();
+#endif
     BSShaderManager::fSunlightDimmer = Renderer::GetHighDynamicRange() ? Renderer::GetSunlightDimmerHDR() : Renderer::fSunlightDimmer.uValue.f;
 }
 
