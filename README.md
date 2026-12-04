@@ -121,6 +121,18 @@ Most settings change in-game, in the Video and Controls menus. Oblivion.ini keys
 - [Display] iUIScale=100: interface size in percent, 75 to 150
 - [Display] bShowStats=0: performance overlay, toggled with L + R + Minus on a pad
 - [Controls] fJoystickLookSensitivity=0.002: stick look sensitivity, apart from the mouse's
+- [Controls] fPadLookSpeedX=170, fPadLookSpeedY=105: stick look speed at full tilt in degrees per second (times the
+  sensitivity over its default), the same at any frame rate
+- [Controls] fPadLookDeadZone=0.12, fPadLookOuterZone=0.04: look stick radial dead zone and outer zone
+- [Controls] fPadLookCurve=2: look response exponent (1 linear; higher gives finer aim near the centre)
+- [Controls] fPadLookSnapAngle=8: degrees either side of horizontal or vertical that snap onto it, 0 for none
+- [Controls] fPadLookBoost=1.75, fPadLookBoostDelay=0.15, fPadLookBoostRamp=0.35: horizontal turn speed-up after
+  holding full tilt (multiplier, seconds before it starts, seconds to reach it); 1 for none
+- [Controls] fPadMoveDeadZone=0.15, fPadMoveOuterZone=0.05: move stick radial dead zone and outer zone
+- [Controls] bPadAnalogMove=1: move along the stick's direction, not the nearest of eight
+- [Controls] bPadTiltRun=1, fPadRunThreshold=0.75: a light tilt walks, past the threshold runs; 0 leaves it to Always
+  Run
+- [Controls] fMenuCursorSpeed=1.5, fMenuCursorAccel=1: menu mouse cursor speed and acceleration
 - [HAVOK] bPhysicsInterpolation=1: fixed-step physics drawn with interpolation, when iUpdateType=0
 
 On Switch, bNativeResolution is 0 and bAdaptiveResolution 1, plus:

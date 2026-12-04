@@ -66,6 +66,7 @@ namespace port
 
     struct Pad { SDL_GameController* pController; SDL_Joystick* pJoystick; float fDeadzone; };
     static Pad s_akPads[8];
+    static float s_afRawAxes[8][7];   // InputPadAxisRaw, by DirectInput axis 1-6
     static UInt32 s_uiPadCount;
     static bool s_bPadsChanged;
     static bool s_bPadsInBackground;   // harness test only
@@ -529,13 +530,21 @@ namespace port
         return auiPOV[(abUp ? 1 : 0) | (abRight ? 2 : 0) | (abDown ? 4 : 0) | (abLeft ? 8 : 0)];
     }
 
+    float InputPadAxisRaw(UInt32 auiPad, UInt32 auiAxis)
+    {
+        return auiPad < 8 && auiAxis >= 1 && auiAxis <= 6 ? s_afRawAxes[auiPad][auiAxis] : 0.0f;
+    }
+
     bool InputPollPad(UInt32 auiPad, PadState& akState)
     {
         memset(&akState, 0, sizeof(akState));
         for (int i = 0; i < 4; ++i)
             akState.auiPOV[i] = 0xFFFFFFFF;
+        if (auiPad < 8)
+            memset(s_afRawAxes[auiPad], 0, sizeof(s_afRawAxes[auiPad]));
         if (auiPad >= s_uiPadCount || (!IsWindowActive() && !s_bPadsInBackground))
             return false;
+        float* pfRaw = s_afRawAxes[auiPad];
         const Pad& kPad = s_akPads[auiPad];
         const float fDz = kPad.fDeadzone;
         if (SDL_GameController* pPad = kPad.pController)
@@ -548,6 +557,10 @@ namespace port
             akState.lRy = Axis(Unit(SDL_GameControllerGetAxis(pPad, SDL_CONTROLLER_AXIS_RIGHTY)), fDz);
             akState.lZ = akState.lRx;
             akState.lRz = akState.lRy;
+            pfRaw[1] = Unit(SDL_GameControllerGetAxis(pPad, SDL_CONTROLLER_AXIS_LEFTX));
+            pfRaw[2] = Unit(SDL_GameControllerGetAxis(pPad, SDL_CONTROLLER_AXIS_LEFTY));
+            pfRaw[3] = pfRaw[4] = Unit(SDL_GameControllerGetAxis(pPad, SDL_CONTROLLER_AXIS_RIGHTX));
+            pfRaw[5] = pfRaw[6] = Unit(SDL_GameControllerGetAxis(pPad, SDL_CONTROLLER_AXIS_RIGHTY));
             // triggers past XInput's threshold (30 of 255)
             if (SDL_GameControllerGetAxis(pPad, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 3855)
                 akState.aucButtons[10] = 0x80;
@@ -575,7 +588,10 @@ namespace port
         int iAxes = SDL_JoystickNumAxes(pStick), iButtons = SDL_JoystickNumButtons(pStick);
         int iHats = SDL_JoystickNumHats(pStick);
         for (int i = 0; i < iAxes && i < 6; ++i)
-            *apiAxes[i] = Axis(Unit(SDL_JoystickGetAxis(pStick, i)), fDz);
+        {
+            pfRaw[i + 1] = Unit(SDL_JoystickGetAxis(pStick, i));
+            *apiAxes[i] = Axis(pfRaw[i + 1], fDz);
+        }
         for (int i = 0; i < iButtons && i < 32; ++i)
         {
             if (SDL_JoystickGetButton(pStick, i))

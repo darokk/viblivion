@@ -1938,6 +1938,12 @@ extern Actor* pHorseAlpha;
 
 extern float fPCMoveScale;
 extern float fPCTurnScale;
+#ifdef TES4_GAMEPAD_UI
+// The move stick's direction this frame (x right, y forward, unit length), set by PlayerCharacter::Update when the
+// stick moves the player; HighProcess::Move turns the player's animation velocity to it. Cleared every Update.
+struct PCAnalogMove { bool bActive; float fX, fY; };
+extern PCAnalogMove g_kPCAnalogMove;
+#endif
 
 // Name src: inferred.
 // FUNCTION PC1.2.1 0x0065D650 XB1.2.1 ? PC1.2 0x0065D100 PC1.1 0x00649630 PC1.0 0x006498A0 XB1.0 ?.

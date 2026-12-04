@@ -4852,6 +4852,20 @@ void HighProcess::Move(MobileObject* apRef, NiPoint3 aSideVec)
                 velocity.y = (float)cos(ratio) * velocity.y;
             }
         }
+#ifdef TES4_GAMEPAD_UI
+        // Analog stick movement: the animation's horizontal speed, along the stick's direction (actor space: x right,
+        // y forward). The animation is the nearest of eight directions, so this turns it by at most 22.5 degrees.
+        if (apRef == pPlayer && g_kPCAnalogMove.bActive && (flags & 0xF) && !apRef->IsDying())
+        {
+            SInt32 action = GetAnimAction();
+            if (action < 0xB || action > 0xC)
+            {
+                float fSpeed = sqrtf(velocity.x * velocity.x + velocity.y * velocity.y);
+                velocity.x = g_kPCAnalogMove.fX * fSpeed;
+                velocity.y = g_kPCAnalogMove.fY * fSpeed;
+            }
+        }
+#endif
     }
     if ((UInt8)(apRef->GetFormFlags() >> 4) & 1)
     {

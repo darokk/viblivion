@@ -138,6 +138,9 @@
 #include "Oblivion/AI/MobileObject.h"
 #include "BSHavok/bhkRefObject.h"
 #include "Oblivion/AI/PlayerCharacter.h"
+#ifdef TES4_GAMEPAD_UI
+#include "Port/Platform.h"
+#endif
 #include "TESShared/MenuGameSettings.h"
 #include "Oblivion/Misc/calendar.h"
 #include "TESShared/Havok/HitCaster.h"
@@ -419,6 +422,121 @@ SettingT<INISettingCollection> fJoystickLookLRMult("fJoystickLookLRMult:Controls
 #ifdef TES4_GAMEPAD_UI
 // Stick look's own sensitivity (Controls menu), in place of fMouseSensitivity; the default is that one's.
 SettingT<INISettingCollection> fJoystickLookSensitivity("fJoystickLookSensitivity:Controls", 0.002f);
+// Pad sticks, read raw (port::InputPadAxisRaw) instead of through DirectInput's per-axis dead zone. Look turns in
+// degrees per second at full tilt, scaled by fJoystickLookSensitivity / 0.002 (the Controls menu slider), so its
+// speed no longer follows the frame rate. Zones are fractions of the stick's travel.
+SettingT<INISettingCollection> fPadLookSpeedX("fPadLookSpeedX:Controls", 170.0f);         // deg/s, full tilt
+SettingT<INISettingCollection> fPadLookSpeedY("fPadLookSpeedY:Controls", 105.0f);
+SettingT<INISettingCollection> fPadLookDeadZone("fPadLookDeadZone:Controls", 0.12f);      // radial
+SettingT<INISettingCollection> fPadLookOuterZone("fPadLookOuterZone:Controls", 0.04f);    // full speed this far early
+SettingT<INISettingCollection> fPadLookCurve("fPadLookCurve:Controls", 2.0f);             // response exponent, 1 linear
+SettingT<INISettingCollection> fPadLookSnapAngle("fPadLookSnapAngle:Controls", 8.0f);     // deg either side of an axis
+SettingT<INISettingCollection> fPadLookBoost("fPadLookBoost:Controls", 1.75f);            // turn speed after holding full tilt
+SettingT<INISettingCollection> fPadLookBoostDelay("fPadLookBoostDelay:Controls", 0.15f);  // s at full tilt before it starts
+SettingT<INISettingCollection> fPadLookBoostRamp("fPadLookBoostRamp:Controls", 0.35f);    // s to reach it
+SettingT<INISettingCollection> fPadMoveDeadZone("fPadMoveDeadZone:Controls", 0.15f);
+SettingT<INISettingCollection> fPadMoveOuterZone("fPadMoveOuterZone:Controls", 0.05f);
+// Tilt picks walk or run (past fPadRunThreshold), as the 360's stick did; 0 leaves it to Always Run and the Run key.
+SettingT<INISettingCollection> bPadTiltRun("bPadTiltRun:Controls", true);
+SettingT<INISettingCollection> fPadRunThreshold("fPadRunThreshold:Controls", 0.75f);
+// The player moves along the stick, not along the nearest of eight directions (the animation still picks one).
+SettingT<INISettingCollection> bPadAnalogMove("bPadAnalogMove:Controls", true);
+
+PCAnalogMove g_kPCAnalogMove;
+
+namespace
+{
+    const float kPadPi = 3.14159265f;
+
+    float PadSetting(const SettingT<INISettingCollection>& akSetting, float afMin, float afMax)
+    {
+        float f = akSetting.uValue.f;
+        return f != f ? afMin : f < afMin ? afMin : f > afMax ? afMax : f;   // NaN from a bad ini line: the minimum
+    }
+
+    // Pad 0's axis (DirectInput numbering), -1..1, when a pad is open.
+    float PadAxis(Controls* apControls, UInt32 auiAxis)
+    {
+        return apControls->GetJoystickCount() > 0 ? port::InputPadAxisRaw(0, auiAxis) : 0.0f;
+    }
+
+    // A stick through a radial dead zone: (x, y) becomes its unit direction and the tilt past the zone, 0..1, is
+    // returned (0 inside it, which also zeroes x and y).
+    float PadRadial(float& x, float& y, float afInner, float afOuter)
+    {
+        float fLen = sqrtf(x * x + y * y);
+        if (fLen <= afInner || fLen <= 0.0f)
+        {
+            x = y = 0.0f;
+            return 0.0f;
+        }
+        x /= fLen;
+        y /= fLen;
+        float fSpan = 1.0f - afInner - afOuter;
+        float fTilt = fSpan > 0.01f ? (fLen - afInner) / fSpan : 1.0f;
+        return fTilt < 1.0f ? fTilt : 1.0f;
+    }
+
+    // Angles within afSnap radians of an axis land on it; the rest are spread over what remains, so the direction
+    // never jumps.
+    void PadSnap(float& x, float& y, float afSnap)
+    {
+        if (afSnap <= 0.0f)
+            return;
+        const float kQuarter = kPadPi * 0.5f, kEighth = kPadPi * 0.25f;
+        float fAngle = atan2f(y, x);
+        float fAxis = floorf(fAngle / kQuarter + 0.5f) * kQuarter;
+        float fOff = fAngle - fAxis;
+        float fAbs = fabsf(fOff);
+        fAbs = fAbs <= afSnap ? 0.0f : (fAbs - afSnap) * kEighth / (kEighth - afSnap);
+        fAngle = fAxis + (fOff < 0.0f ? -fAbs : fAbs);
+        x = cosf(fAngle);
+        y = sinf(fAngle);
+    }
+
+    // This frame's stick look in radians: yaw (+ right) and pitch with the mouse's sign (+ down, before inversion).
+    void PadLook(Controls* apControls, float afDelta, float& arfYaw, float& arfPitch)
+    {
+        static float s_fFullTilt;   // seconds the stick has been held at full tilt
+        arfYaw = arfPitch = 0.0f;
+        float x = PadAxis(apControls, iJoystickLookLeftRight.uValue.u);
+        float y = PadAxis(apControls, iJoystickLookUpDown.uValue.u);
+        float fTilt = PadRadial(x, y, PadSetting(fPadLookDeadZone, 0.0f, 0.9f), PadSetting(fPadLookOuterZone, 0.0f, 0.5f));
+        if (fTilt <= 0.0f || afDelta <= 0.0f)
+        {
+            s_fFullTilt = 0.0f;
+            return;
+        }
+        if (afDelta > 0.1f)
+            afDelta = 0.1f;   // a hitch does not throw the view
+        PadSnap(x, y, PadSetting(fPadLookSnapAngle, 0.0f, 40.0f) * (kPadPi / 180.0f));
+        float fSpeed = powf(fTilt, PadSetting(fPadLookCurve, 0.2f, 5.0f));
+        // Boost: held at full tilt, horizontal turning speeds up after a short delay, as console shooters do.
+        float fBoost = 1.0f;
+        s_fFullTilt = fTilt >= 0.98f ? s_fFullTilt + afDelta : 0.0f;
+        float fDelay = PadSetting(fPadLookBoostDelay, 0.0f, 5.0f);
+        if (s_fFullTilt > fDelay)
+        {
+            float fRamp = (s_fFullTilt - fDelay) / PadSetting(fPadLookBoostRamp, 0.01f, 5.0f);
+            fBoost = 1.0f + (PadSetting(fPadLookBoost, 1.0f, 4.0f) - 1.0f) * (fRamp < 1.0f ? fRamp : 1.0f);
+        }
+        float fScale = fSpeed * fJoystickLookSensitivity.uValue.f / 0.002f * (kPadPi / 180.0f) * afDelta;
+        arfYaw = x * fScale * PadSetting(fPadLookSpeedX, 0.0f, 2000.0f) * fBoost;
+        arfPitch = y * fScale * PadSetting(fPadLookSpeedY, 0.0f, 2000.0f);
+    }
+
+    // The move stick: (x, y) becomes its direction (x right, y forward) and its tilt past the dead zone is returned.
+    float PadMove(Controls* apControls, float& x, float& y)
+    {
+        x = PadAxis(apControls, iJoystickMoveLeftRight.uValue.u);
+        y = -PadAxis(apControls, iJoystickMoveFrontBack.uValue.u);   // DirectInput's Y grows toward the player
+        if (fJoystickMoveLRMult.uValue.f < 0.0f)   // a negative multiplier inverts the axis
+            x = -x;
+        if (fJoystickMoveFBMult.uValue.f < 0.0f)
+            y = -y;
+        return PadRadial(x, y, PadSetting(fPadMoveDeadZone, 0.0f, 0.9f), PadSetting(fPadMoveOuterZone, 0.0f, 0.5f));
+    }
+}
 #endif
 // INIT PC1.2.1 0x009FE120 XB1.2.1 ? PC1.2 0x009FDE40 PC1.1 0x009D1440 PC1.0 0x009C1270 XB1.0 ?.
 // DEST PC1.2.1 0x00A25B90 XB1.2.1 ? PC1.2 0x00A258B0 PC1.1 0x009F9F90 PC1.0 0x009E8910 XB1.0 ?.
@@ -4855,6 +4973,9 @@ void PlayerCharacter::Update(float afDelta)
 {
     Controls* pControls = appMain->GetControls();
     NiNode* pWorldRoot = Main::spWorldRoot;
+#ifdef TES4_GAMEPAD_UI
+    g_kPCAnalogMove.bActive = false;   // set again below while the stick moves the player
+#endif
     fDropAngleMod = 0.0f;
     fLastDropAngleMod = 0.0f;
     Actor* pHorse = 0;
@@ -4952,11 +5073,15 @@ void PlayerCharacter::Update(float afDelta)
     SInt32 imouseX = pControls->GetMouseAxis(1);
     SInt32 imouseY = pControls->GetMouseAxis(2);
     SInt32 imouseZ = pControls->GetMouseAxis(3);
-#ifdef TES4_GAMEPAD_UI  // the stick stays a float delta, turned by fJoystickLookSensitivity where the mouse's applies
+#ifdef TES4_GAMEPAD_UI
+    // The stick's mouse-count share still feeds what reads imouseX/Y (vanity camera, turn flags); the turn itself is
+    // PadLook's, in radians for this frame's length (fPadYaw/fPadPitch), apart from the mouse's.
     float fStickX = pControls->GetJoystickAxis(0, iJoystickLookLeftRight.uValue.u) * fJoystickLookLRMult.uValue.f;
     float fStickY = pControls->GetJoystickAxis(0, iJoystickLookUpDown.uValue.u) * fJoystickLookUDMult.uValue.f;
     imouseX += (SInt32)fStickX;
     imouseY += (SInt32)fStickY;
+    float fPadYaw, fPadPitch;
+    PadLook(pControls, afDelta, fPadYaw, fPadPitch);
 #else
     imouseX += (SInt32)(pControls->GetJoystickAxis(0, iJoystickLookLeftRight.uValue.u) * fJoystickLookLRMult.uValue.f);
     imouseY += (SInt32)(pControls->GetJoystickAxis(0, iJoystickLookUpDown.uValue.u) * fJoystickLookUDMult.uValue.f);
@@ -4968,13 +5093,17 @@ void PlayerCharacter::Update(float afDelta)
         imouseZ = 0;
 #ifdef TES4_GAMEPAD_UI
         fStickX = fStickY = 0.0f;
+        fPadYaw = fPadPitch = 0.0f;
 #endif
     }
     if (bInvertYValues.uValue.b)
         imouseY = -imouseY;
 #ifdef TES4_GAMEPAD_UI
     if (bInvertYValues.uValue.b)
+    {
         fStickY = -fStickY;
+        fPadPitch = -fPadPitch;
+    }
     SInt32 iMouseOnlyX = imouseX - (SInt32)fStickX, iMouseOnlyY = imouseY - (SInt32)fStickY;
 #endif
     {
@@ -5028,9 +5157,11 @@ void PlayerCharacter::Update(float afDelta)
     else
     {
 #ifdef TES4_GAMEPAD_UI
-        if (imouseX || fStickX != 0.0f || pHorse)
+        if (imouseX || fPadYaw != 0.0f || pHorse)
         {
-            float turn = iMouseOnlyX * fMouseSensitivity.uValue.f + fStickX * fJoystickLookSensitivity.uValue.f;
+            float turn = iMouseOnlyX * fMouseSensitivity.uValue.f + fPadYaw;
+            // The turn animation's speed as a 60 fps mouse turn of this rate would set it, whatever the frame rate.
+            float fTurnRate = iMouseOnlyX * fMouseSensitivity.uValue.f + (afDelta > 0.0f ? fPadYaw / (afDelta * 60.0f) : 0.0f);
 #else
         if (imouseX || pHorse)
         {
@@ -5070,7 +5201,9 @@ void PlayerCharacter::Update(float afDelta)
                 }
                 else
                 {
-#if OBLIVION_VERSION < OBLIVION_1_2_0214
+#ifdef TES4_GAMEPAD_UI
+                    fPCTurnScale = (float)fabs(fTurnRate) / (float)(*fMouseSensitivity.GetFloatPtr() * 24.0);
+#elif OBLIVION_VERSION < OBLIVION_1_2_0214
                     fPCTurnScale = (float)fabs(turn) / (float)(*fMouseSensitivity.GetFloatPtr() * 24.0f);
 #else
                     fPCTurnScale = (float)fabs(turn) / (float)(*fMouseSensitivity.GetFloatPtr() * 24.0);
@@ -5082,8 +5215,8 @@ void PlayerCharacter::Update(float afDelta)
             }
         }
 #ifdef TES4_GAMEPAD_UI
-        if (imouseY || fStickY != 0.0f)
-            ModLooking(iMouseOnlyY * fMouseSensitivity.uValue.f + fStickY * fJoystickLookSensitivity.uValue.f);
+        if (imouseY || fPadPitch != 0.0f)
+            ModLooking(iMouseOnlyY * fMouseSensitivity.uValue.f + fPadPitch);
 #else
         if (imouseY)
             ModLooking(imouseY * fMouseSensitivity.uValue.f);
@@ -5167,6 +5300,53 @@ void PlayerCharacter::Update(float afDelta)
             if (eGrabType == PlayerCharacter::GRAB_INVENTORY_DROP)
                 swimStep = UpdateDropSpring(afDelta);
             HavokActivateDroppedReference();
+#ifdef TES4_GAMEPAD_UI
+            // The move stick, read raw through a radial dead zone. The nearest of eight directions presses the
+            // move actions (they pick the animation, and turn a horse); the player moves along the stick itself
+            // (g_kPCAnalogMove, applied in HighProcess::Move). Tilt sets the animation speed, and with bPadTiltRun
+            // whether that is a walk or a run.
+            float fPadX, fPadY;
+            float fTilt = bUFOMode ? 0.0f : PadMove(pControls, fPadX, fPadY);
+            if (fTilt > 0.0f)
+            {
+                const float kSector = 0.38268343f;   // sin 22.5 degrees: the eight 45-degree sectors
+                if (fPadY > kSector)
+                    pControls->ForceUserAction(UACTN_FORWARD);
+                else if (fPadY < -kSector)
+                    pControls->ForceUserAction(UACTN_BACK);
+                if (fPadX > kSector)
+                    pControls->ForceUserAction(UACTN_SLDRIGHT);
+                else if (fPadX < -kSector)
+                    pControls->ForceUserAction(UACTN_SLDLEFT);
+                float fRunAt = PadSetting(fPadRunThreshold, 0.05f, 1.0f);
+                if (bPadTiltRun.uValue.b)
+                {
+                    bool bRun = fTilt >= fRunAt;
+                    // Pressing Run inverts Always Run below, so press it when the wanted gait is not the default.
+                    if (bRun != (bAlwaysRun != 0))
+                        pControls->ForceUserAction(UACTN_RUN);
+                    // Walking speeds up with the tilt; a run is always at full speed (a slow run slides its feet).
+                    float fWalk = fTilt / fRunAt;
+                    fPCMoveScale = bRun ? 1.0f : 0.4f + 0.6f * (fWalk < 1.0f ? fWalk : 1.0f);
+                }
+                else
+                    fPCMoveScale = 0.4f + 0.6f * fTilt;
+                if (fabsf(fPadX) > kSector)   // strafe and horse turn speed, as the stick's share always set it
+                {
+                    fPCTurnScale = fabsf(fPadX) * fTilt * 1.94f;
+                    if (fPCTurnScale > 1.5f)
+                        fPCTurnScale = 1.5f;
+                }
+                if (bPadAnalogMove.uValue.b)
+                {
+                    g_kPCAnalogMove.bActive = true;
+                    g_kPCAnalogMove.fX = fPadX;
+                    g_kPCAnalogMove.fY = fPadY;
+                }
+            }
+            else
+                fPCMoveScale = 1.0f;   // stick at rest: keys move at full speed, not the stick's last tilt
+#else
             SInt32 ijoyX = (SInt32)(pControls->GetJoystickAxis(0, iJoystickMoveLeftRight.uValue.u) * fJoystickMoveLRMult.uValue.f);
             SInt32 ijoyY = (SInt32)(pControls->GetJoystickAxis(0, iJoystickMoveFrontBack.uValue.u) * fJoystickMoveFBMult.uValue.f);
             if (ijoyX)
@@ -5197,14 +5377,11 @@ void PlayerCharacter::Update(float afDelta)
                     pControls->ForceUserAction(UACTN_BACK);
                 fPCMoveScale = (float)(absY * 0.02f);
             }
-#ifdef TES4_GAMEPAD_UI
-            else
-                fPCMoveScale = 1.0f;   // stick at rest: keys move at full speed, not the stick's last tilt
-#endif
             if (fPCMoveScale > 1.0f)
                 fPCMoveScale = 1.0f;
             if (absX > 0x62 || absY > 0x62)
                 pControls->ForceUserAction(UACTN_RUN);
+#endif
             if (this->bAlwaysRun)
             {
                 if (!pControls->GetUserAction((USERACTIONS)UACTN_RUN, (TOGGLE_FLAGS)TF_PRESSED) && !pControls->GetUserAction(UACTN_RUN, TF_NORMAL))

@@ -332,6 +332,36 @@ inline bool InterfaceManager::IsShiftDown()
 // DEST PC1.2.1 0x00A24550 XB1.2.1 ? PC1.2 0x00A24270 PC1.1 0x009F9680 PC1.0 0x009E8000 XB1.0 ?.
 // GLOBAL PC1.2.1 0x00B13580 XB1.2.1 0x82A74C44 PC1.2 0x00B13580 PC1.1 0x00AFAB08 PC1.0 0x00AE15B8 XB1.0 ?. Name src: OR PDB
 SettingT<INISettingCollection> fXenonMenuMouseXYMult("fXenonMenuMouseXYMult:Controls", 0.0003f);
+#ifdef TES4_GAMEPAD_UI
+// The menu cursor reads raw relative mouse counts, which skip the desktop's pointer acceleration: one count was one
+// pixel, slow on a large screen or a trackpad. Speed multiplies the counts; acceleration adds up to twice that much
+// more for fast movement (counts per second / 1500), so small moves stay precise.
+SettingT<INISettingCollection> fMenuCursorSpeed("fMenuCursorSpeed:Controls", 1.5f);
+SettingT<INISettingCollection> fMenuCursorAccel("fMenuCursorAccel:Controls", 1.0f);
+
+static void MenuCursorDelta(SInt32 aiX, SInt32 aiY, float& arfX, float& arfY)
+{
+    static LARGE_INTEGER s_kFreq, s_kLast;
+    LARGE_INTEGER kNow;
+    QueryPerformanceCounter(&kNow);
+    if (!s_kFreq.QuadPart)
+        QueryPerformanceFrequency(&s_kFreq);
+    double fSeconds = s_kLast.QuadPart ? (double)(kNow.QuadPart - s_kLast.QuadPart) / (double)s_kFreq.QuadPart : 0.016;
+    s_kLast = kNow;
+    if (fSeconds < 0.001)
+        fSeconds = 0.001;
+    if (fSeconds > 0.1)
+        fSeconds = 0.1;
+    float fSpeed = fMenuCursorSpeed.uValue.f;
+    float fAccel = fMenuCursorAccel.uValue.f;
+    fSpeed = fSpeed > 0.1f && fSpeed < 10.0f ? fSpeed : 1.0f;
+    fAccel = fAccel > 0.0f && fAccel < 10.0f ? fAccel : 0.0f;
+    float fRate = (float)(sqrt((double)aiX * aiX + (double)aiY * aiY) / fSeconds) / 1500.0f;
+    float fGain = fSpeed * (1.0f + fAccel * (fRate < 2.0f ? fRate : 2.0f));
+    arfX = aiX * fGain;
+    arfY = aiY * fGain;
+}
+#endif
 // INIT PC1.2.1 0x009FB280 XB1.2.1 ? PC1.2 0x009FAFA0 PC1.1 0x009C91C0 PC1.0 0x009B96D0 XB1.0 ?.
 // DEST PC1.2.1 0x00A24580 XB1.2.1 ? PC1.2 0x00A242A0 PC1.1 0x009F9690 PC1.0 0x009E8010 XB1.0 ?.
 // GLOBAL PC1.2.1 0x00B13588 XB1.2.1 0x82A74C4C PC1.2 0x00B13588 PC1.1 0x00AFAAB0 PC1.0 0x00AE1560 XB1.0 ?. Name src: OR PDB
@@ -1062,8 +1092,13 @@ void InterfaceManager::UpdateCursor()
         return;
     pCursor->GetModel()->SetAppCulled(false);
     pCursor->Set(Tile::eVisible, 2.0f);
+#ifdef TES4_GAMEPAD_UI
+    float imouseX, imouseY;   // the cursor position is a float: scaled counts keep their fraction
+    MenuCursorDelta(pcontrols->GetMouseAxis(1), pcontrols->GetMouseAxis(2), imouseX, imouseY);
+#else
     SInt32 imouseX = pcontrols->GetMouseAxis(1);
     SInt32 imouseY = pcontrols->GetMouseAxis(2);
+#endif
     Tile* pTile = pCursor;
     NiAVObject* pModel = pTile->GetModel();
     NiPoint3 xyz = pModel->GetLocalTransform().m_Translate;
