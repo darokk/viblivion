@@ -2050,7 +2050,11 @@ bool Interface::IsConsoleVisible()
 
 // Name & args & locals src: OR PDB.
 // FUNCTION PC1.2.1 0x00579C10 XB1.2.1 0x822D3F48 PC1.2 0x00579B10 PC1.1 0x0056CE20 PC1.0 0x0056D020 XB1.0 ?.
+#ifdef TES4_PTR64
+bool Interface::CreateMessageMenuList(const char* aText, void (*afpResult)(), int aiFirstButtonResult, const char* axFirst, ...)
+#else
 bool Interface::CreateMessageMenu(const char* aText, void (*afpResult)(), int aiFirstButtonResult, const char* axFirst, ...)
+#endif
 {
     if (!InterfaceManager::Instance(false, true) || !InterfaceManager::Instance(false, true)->GetCursor())
         return false;

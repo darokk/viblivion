@@ -477,7 +477,20 @@ public:
     static void SetMainMenuDefaults();
     // Name & args & locals src: OR PDB.
     // FUNCTION PC1.2.1 0x00579C10 XB1.2.1 0x822D3F48 PC1.2 0x00579B10 PC1.1 0x0056CE20 PC1.0 0x0056D020 XB1.0 ?.
+#ifdef TES4_PTR64
+    // The button list ends with a null pointer, and callers end it with a literal 0. On x86-64 SysV a vararg past the
+    // sixth integer argument goes on the stack, where an int 0 fills only 4 of the 8 bytes va_arg(const char*) reads:
+    // a garbage pointer (the pause menu's Quit crashed in MessageMenu::Create). The template casts every button to a
+    // pointer and always ends the list with a real null.
+    static bool CreateMessageMenuList(const char* aText, void (*afpResult)(), int aiFirstButtonResult, const char* axFirst, ...);
+    template <class... T>
+    static bool CreateMessageMenu(const char* aText, void (*afpResult)(), int aiFirstButtonResult, const char* axFirst, T... axButtons)
+    {
+        return CreateMessageMenuList(aText, afpResult, aiFirstButtonResult, axFirst, ((const char*)axButtons)..., (const char*)0);
+    }
+#else
     static bool CreateMessageMenu(const char* aText, void (*afpResult)(), int aiFirstButtonResult, const char* axFirst, ...);
+#endif
     // Name src: OR PDB.
     // FUNCTION PC1.2.1 0x00578FE0 XB1.2.1 0x822D2580 PC1.2 0x00578EE0 PC1.1 0x0056C160 PC1.0 0x0056C360 XB1.0 ?.
     static Interface::enumMenus GetTopMenuID();
