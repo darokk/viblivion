@@ -111,6 +111,27 @@ else()
     endif()
     # No build-machine paths in __FILE__ or the debug info.
     list(APPEND TES4_OPTIONS -ffile-prefix-map=${CMAKE_SOURCE_DIR}/=)
+    # Device builds (toolchain/wsl/deck_build.sh): tuned for one CPU, link-time optimised, profile-guided. Off by
+    # default, so the release archives stay generic x86-64. No FMA contraction: results stay those of separate
+    # multiplies and adds, as the 32-bit game computed them. No AVX: the engine's heaps align blocks to 16 bytes, and
+    # AVX code inlines memsets as 32-byte aligned stores (a vmovaps ymm faulted in NiImageConverter's constructor on
+    # the Deck; -mprefer-vector-width=128 does not stop those). The CPU's other extensions and scheduling stay.
+    set(TES4_CPU "" CACHE STRING "-march/-mtune target, e.g. znver2 for the Steam Deck; empty for generic")
+    option(TES4_LTO "ThinLTO across the game, its libraries and the RHI" OFF)
+    set(TES4_PGO_GENERATE "" CACHE PATH "instrument for profiling; .profraw files go to this folder")
+    set(TES4_PGO_USE "" CACHE FILEPATH "optimise with this merged .profdata")
+    if(TES4_CPU)
+        list(APPEND TES4_OPTIONS -march=${TES4_CPU} -mtune=${TES4_CPU} -mno-avx -ffp-contract=off)
+    endif()
+    if(TES4_LTO)
+        list(APPEND TES4_OPTIONS -flto=thin)
+    endif()
+    if(TES4_PGO_GENERATE)
+        list(APPEND TES4_OPTIONS -fprofile-generate=${TES4_PGO_GENERATE})
+    elseif(TES4_PGO_USE)
+        list(APPEND TES4_OPTIONS -fprofile-use=${TES4_PGO_USE} -Wno-profile-instr-unprofiled
+             -Wno-profile-instr-out-of-date -Wno-backend-plugin)
+    endif()
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
         # Volatile as MSVC: acquire loads and release stores. The engine's lock-free code (hazard pointers, flags
         # spun on) was written for x86 ordering and has no fences of its own.
@@ -309,6 +330,17 @@ else()
     # LinkFixes.cpp's folds as --defsym lines (toolchain/tools/gen_elf_aliases.py).
     target_link_options(Oblivion PRIVATE -fuse-ld=lld -Wl,--error-limit=0 -Wl,--wrap=fopen -Wl,@${SRC}/Port/Posix/elf_aliases.rsp
         -Wl,--disable-new-dtags)   # DT_RPATH: $ORIGIN also serves FFmpeg's libraries loading each other
+    if(TES4_LTO)
+        target_link_options(Oblivion PRIVATE -flto=thin -Wl,--thinlto-jobs=all)
+    endif()
+    if(TES4_CPU)
+        target_link_options(Oblivion PRIVATE -march=${TES4_CPU} -mno-avx)   # LTO code generation happens at link time
+    endif()
+    if(TES4_PGO_GENERATE)
+        target_link_options(Oblivion PRIVATE -fprofile-generate=${TES4_PGO_GENERATE})
+    elseif(TES4_PGO_USE)
+        target_link_options(Oblivion PRIVATE -fprofile-use=${TES4_PGO_USE})
+    endif()
     if(TES4_STATIC_DEPS)
         # Release: nothing beyond glibc and the FFmpeg libraries beside it (toolchain/linux/check-deps.sh).
         target_link_libraries(Oblivion PRIVATE ${TES4_STATIC_DEPS}/lib/libglslang-all.a)

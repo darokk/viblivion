@@ -157,6 +157,8 @@ def main():
     ap.add_argument('version')
     ap.add_argument('--out', default=os.path.join(ROOT, 'dist'))
     ap.add_argument('--extra', action='append', default=[])
+    # Shaders precompiled from the player's own game data (local test builds only: derived from Bethesda's files).
+    ap.add_argument('--vkshaders', help='a VkShaders folder to include')
     a = ap.parse_args()
     if not re.fullmatch(r'[\w.+-]+', a.version):
         sys.exit(f'bad version {a.version!r}')
@@ -212,6 +214,8 @@ def main():
             else:
                 copy(f, os.path.join(stage, leaf))
         shutil.copytree(os.path.join(TC, 'glyphs'), os.path.join(stage, 'Glyphs'))   # controller prompt art
+        if a.vkshaders:
+            shutil.copytree(a.vkshaders, os.path.join(stage, 'VkShaders'))
         open(os.path.join(stage, 'VIBLIVION-README.txt'), 'w', newline='\r\n' if family == 'windows' else '\n').write(
             HOW_TO[family].format(version=a.version, platform=a.platform))
 

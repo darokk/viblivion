@@ -2,6 +2,8 @@
 #ifdef TES4_FPS_UNLOCK
 
 #include <algorithm>
+#include <math.h>
+#include <time.h>
 #include "FpsUnlock.h"
 #ifdef __SWITCH__
 #include "Port/Switch/SwitchPort.h"
@@ -164,10 +166,23 @@ void FpsUnlock::LimitFrame()
         if (iremain <= 0)
             break;
         double fms = (double)iremain * 1000.0 / (double)s_kFreq.QuadPart;
+#if !defined(_WIN32) && !defined(__SWITCH__)
+        // nanosleep wakes within tens of microseconds: spinning only the last quarter millisecond saves the CPU
+        // power a handheld's shared budget would otherwise lose to the wait.
+        if (fms > 0.5)
+        {
+            double fsleep = fms - 0.25;
+            timespec kSleep = {(time_t)(fsleep / 1000.0), (long)(fmod(fsleep, 1000.0) * 1000000.0)};
+            nanosleep(&kSleep, 0);
+        }
+        else
+            _mm_pause();
+#else
         if (fms > 2.0)
             Sleep((DWORD)(fms - 1.5));  // coarse wait, leaves ~1.5 ms for the spin
         else
             _mm_pause();
+#endif
     }
     s_iNext += iPeriod;
 }
