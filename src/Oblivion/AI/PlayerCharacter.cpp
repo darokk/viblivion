@@ -5310,14 +5310,28 @@ void PlayerCharacter::Update(float afDelta)
             if (fTilt > 0.0f)
             {
                 const float kSector = 0.38268343f;   // sin 22.5 degrees: the eight 45-degree sectors
-                if (fPadY > kSector)
-                    pControls->ForceUserAction(UACTN_FORWARD);
-                else if (fPadY < -kSector)
-                    pControls->ForceUserAction(UACTN_BACK);
-                if (fPadX > kSector)
-                    pControls->ForceUserAction(UACTN_SLDRIGHT);
-                else if (fPadX < -kSector)
-                    pControls->ForceUserAction(UACTN_SLDLEFT);
+                if (bPadAnalogMove.uValue.b && !pHorse)
+                {
+                    // On foot the direction is the stick's, so the actions only pick the animation: forward or back
+                    // within 45 degrees of straight ahead or behind, a strafe beyond. Pressing both, as the sectors
+                    // do, plays the forward run up to a near-sideways push.
+                    if (fabsf(fPadY) >= fabsf(fPadX))
+                        pControls->ForceUserAction(fPadY > 0.0f ? UACTN_FORWARD : UACTN_BACK);
+                    else
+                        pControls->ForceUserAction(fPadX > 0.0f ? UACTN_SLDRIGHT : UACTN_SLDLEFT);
+                }
+                else
+                {
+                    // Riding (the side actions turn the horse) or bPadAnalogMove off (the actions are the direction).
+                    if (fPadY > kSector)
+                        pControls->ForceUserAction(UACTN_FORWARD);
+                    else if (fPadY < -kSector)
+                        pControls->ForceUserAction(UACTN_BACK);
+                    if (fPadX > kSector)
+                        pControls->ForceUserAction(UACTN_SLDRIGHT);
+                    else if (fPadX < -kSector)
+                        pControls->ForceUserAction(UACTN_SLDLEFT);
+                }
                 float fRunAt = PadSetting(fPadRunThreshold, 0.05f, 1.0f);
                 if (bPadTiltRun.uValue.b)
                 {
