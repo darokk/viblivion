@@ -232,6 +232,9 @@
 #include <windows.h>
 #include <xmmintrin.h>
 #include "Oblivion/Interface/Interface.h"
+#ifdef TES4_OBSE
+#include "OBSE/Ext_CustomSpellIcons.h"
+#endif
 
 // Name src: OR PDB.
 // FUNCTION PC1.2.1 INLINEE XB1.2.1 ? PC1.2 INLINEE PC1.1 INLINEE PC1.0 INLINEE XB1.0 ?.
@@ -1012,6 +1015,9 @@ void HUDMainMenu::UpdateActiveEffectIconList(ActiveEffect* apEffect, bool abDele
         pNewIcon->pFXList = new BSSimpleList<ActiveEffect*>;
         pNewIcon->pTile = RenderTemplate(pActiveFXIcons, "icon_template", 0);
         const char* pcIcon = apEffect->GetEffectItem()->GetEffectSetting()->TESIcon::GetTextureName();
+#ifdef TES4_OBSE
+        pcIcon = CustomSpellIconOr(apEffect->GetSpell(), pcIcon);
+#endif
         char picon[260];
         sprintf(picon, "%s\\%s", "Icons", pcIcon);
         pNewIcon->pTile->Set(Tile::eFilename, picon);

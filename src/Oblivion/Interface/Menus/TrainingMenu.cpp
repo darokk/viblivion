@@ -177,7 +177,12 @@ Tile* TrainingMenu::Create(Actor* apActor)
         pme->pActor = apActor;
         pme->pSkill = (TESSkill*)pDataHandler->GetSkill(ActorValue::ToArrayIndex(ActorValue::SKILL, apActor->GetActorBase(false)->GetTrainingSkill()));
         pme->iMaxTrain = apActor->GetActorBase(false)->GetTrainingSkillLevel();
+#ifdef TES4_OBSE
+        // From the base skill, not the buffed one (the UOP's obse_training_fix.dll): training raises the base value.
+        pme->iCost = (SInt32)(pPlayer->GetBaseActorValue(apActor->GetActorBase(false)->GetTrainingSkill()) * fTrainingCostMult.uValue.f);
+#else
         pme->iCost = (SInt32)(pPlayer->GetActorFloatValue(apActor->GetActorBase(false)->GetTrainingSkill()) * fTrainingCostMult.uValue.f);
+#endif
         if (pme->iCost > pPlayer->GetGoldAmount())
             pme->pTrainButton->Set(Tile::eUser1, 1.0f);
         const char* pTrainerLevel = SkillLevel::GetSkillLevelName(SkillLevel::GetSkillLevel(pme->iMaxTrain));

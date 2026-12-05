@@ -27,6 +27,9 @@
 #include "Oblivion/Interface/Menus/RepairMenu.h"
 #include "Oblivion/Interface/Menus/SkillsMenu.h"
 #include "Oblivion/Interface/Menus/TrainingMenu.h"
+#ifdef TES4_OBSE
+#include "OBSE/Ext_CustomSpellIcons.h"
+#endif
 extern SettingT<GameSettingCollection> sYes;
 extern SettingT<GameSettingCollection> sNo;
 
@@ -465,6 +468,9 @@ void SpellPurchaseMenu::UpdateSpellList()
 
             char picon[0x104];
             const char* pIcon = pspell->GetCostliestEffect((MagicSystem::Range)3, false)->GetEffectSetting()->GetTextureName();
+#ifdef TES4_OBSE
+            pIcon = CustomSpellIconOr(pspell, pIcon);
+#endif
             sprintf(picon, "%s\\%s", "Icons", pIcon);
             pnew->Set(Tile::eUser1, picon);
             sprintf(picon, "%s_%d", pspell->GetFullName(), i);

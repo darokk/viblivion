@@ -2,6 +2,7 @@
 #include "BSHavok/bhkBlendController.h"
 #ifdef TES4_OBSE
 #include "OBSE/Hooks.h"
+#include "OBSE/Ext_CustomSpellIcons.h"
 #endif
 #include "BSHavok/bhkCharacterController.h"
 #include "BSHavok/bhkCollisionObject.h"
@@ -3493,6 +3494,11 @@ void PlayerCharacter::SetSelectedSpell(MagicItem* apSelectedSpell)
         pOld->Unload(1);
     pSelectedSpell = apSelectedSpell;
     char picon[MAX_PATH];
+#ifdef TES4_OBSE
+    if (pSelectedSpell && CustomSpellIcon(pSelectedSpell))
+        _snprintf(picon, sizeof(picon) - 1, "Icons\\%s", CustomSpellIcon(pSelectedSpell));
+    else
+#endif
     if (pSelectedSpell)
         sprintf(picon, "%s\\%s", "Icons", pSelectedSpell->GetCostliestEffect((MagicSystem::Range)3, false)->GetEffectSetting()->GetTextureName());
     else if (MagicSystem::GetDefaultPlayerSpell())
@@ -7838,9 +7844,15 @@ void PlayerCharacter::GoToExteriorJailMarker()
     while (idaysinprison)
     {
         SInt32 irandom = Random();
+#ifdef TES4_OBSE
+        // Skills are actor values 12 (Armorer) to 32 (Speechcraft); the original took 0-20 and nudged the low values
+        // up, so skills past 21, Security and Sneak among them, were never picked (the UOP's obse_jail_fix.dll).
+        SInt32 iSkill = 12 + irandom % 21;
+#else
         SInt32 iSkill = irandom % 21;
         while (iSkill < 12)
             iSkill += Random() % 10;
+#endif
         TESSkill* pskill = pDataHandler->GetSkill(ActorValue::ToArrayIndex(ActorValue::SKILL, (ActorValue::Index)iSkill));
         if ((SInt32)GetActorFloatValue((ActorValue::Index)pskill->GetIndex()) > 1)
         {

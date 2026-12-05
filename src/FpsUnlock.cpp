@@ -1241,11 +1241,12 @@ void FpsUnlock::HarnessTick()
                     memcpy(acCmd, pColon + 1, uiLen);
                     acCmd[uiLen] = 0;
                     InterfaceManager* pIM = InterfaceManager::Instance(false, true);
-                    if (!_stricmp(acCmd, "OpenInventory"))   // no console command for it: the Tab key path
+                    // no console command for these: the Tab key path, to the inventory or a menu ID (1022 Magic)
+                    if (!_stricmp(acCmd, "OpenInventory") || !_strnicmp(acCmd, "OpenMenu ", 9))
                     {
                         if (pIM && !Interface::GetMenuMode())
                         {
-                            pIM->GetMenusRoot()->Set(0x1771, 1002.0f);
+                            pIM->GetMenusRoot()->Set(0x1771, acCmd[4] == 'M' || acCmd[4] == 'm' ? (float)atoi(acCmd + 9) : 1002.0f);
                             pPlayer->EnteringMenuMode();
                             pIM->AddToEnterStack(1);
                             Interface::ShowMenus();

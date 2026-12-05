@@ -40,6 +40,9 @@
 #include "TESShared/TESObjectTREE.h"
 #include "TESShared/TESWeather.h"
 #include "Types.h"
+#ifdef TES4_OBSE
+#include "OBSE/Ext_CustomSpellIcons.h"
+#endif
 
 // Defined in Oblivion/Interface/Interface.cpp.
 class MagicItemAndIndex;
@@ -1042,6 +1045,9 @@ void MagicMenu::UpdateList()
             iheader_type += !pSpell->GetSpellType() ? 4 : 0;
             iheader_type += pSpell->GetSpellType() == MagicSystem::POISON ? 4 : 0;
             const char* pPath = pSpell->GetCostliestEffect((MagicSystem::Range)3, false)->GetEffectSetting()->GetTextureName();
+#ifdef TES4_OBSE
+            pPath = CustomSpellIconOr(pSpell, pPath);
+#endif
             sprintf(picon, "%s\\%s", "Icons", pPath);
             const char* pSpellName = pSpell->GetFullName();
             xname.Set(pSpellName, 0);
@@ -1078,6 +1084,9 @@ void MagicMenu::UpdateList()
                     pme->iBeginActive = iSpellRows;
                 EffectItem* peffect = pActive->GetEffectItem();
                 const char* pPath = peffect->GetEffectSetting()->TextureName.m_data;
+#ifdef TES4_OBSE
+                pPath = CustomSpellIconOr(pActive->GetSpell(), pPath);
+#endif
                 itab_type = 8;
                 iheader_type = 0x10;
                 sprintf(picon, "%s\\%s", "Icons", pPath ? pPath : "");

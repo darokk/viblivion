@@ -2921,6 +2921,22 @@
 				>
 			</File>
 			<File
+				RelativePath="OBSE\Ext_CustomSpellIcons.cpp"
+				>
+				<FileConfiguration
+					Name="Release GOG|Win32"
+					>
+					<Tool
+						Name="VCCLCompilerTool"
+						AdditionalOptions="/std:c++20 /permissive"
+					/>
+				</FileConfiguration>
+			</File>
+			<File
+				RelativePath="OBSE\Ext_CustomSpellIcons.h"
+				>
+			</File>
+			<File
 				RelativePath="OBSE\GameAPI.cpp"
 				>
 				<FileConfiguration

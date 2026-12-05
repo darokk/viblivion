@@ -2716,6 +2716,12 @@ void TESDataHandler::CleanUpBadForms()
     while (listBadForms.m_pkNext || listBadForms.m_item)
     {
         TESForm* pForm = listBadForms.m_item;
+#ifdef TES4_PTR64
+        // A reference that failed to load never resolved its enable parent: the extra still holds the parent's form
+        // ID, which the destructor would follow as a pointer (a crash on quit with mods that leave such references).
+        if (TESObjectREFR* pRef = pForm ? dynamic_cast<TESObjectREFR*>(pForm) : 0)
+            pRef->GetExtra()->SetEnableStateParent(0);
+#endif
         if (pForm)
             delete pForm;
         BSSimpleList<TESForm*>* pNext = listBadForms.m_pkNext;

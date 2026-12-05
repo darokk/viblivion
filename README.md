@@ -21,7 +21,9 @@ included.
 - HDR and anti-aliasing together.
 - Controller support in every menu, with an on-screen keyboard and Xbox, Switch or Steam Deck button prompts.
 - OBSE script mods work without OBSE. OBSE plugins (.dll) won't load because they patch the original 32-bit exe.
-  I'll look to port over the most popular plugins' features.
+  I'll look to port over the most popular plugins' features. Built in so far: CustomSpellIcons (Druid Mod Remade,
+  Paladin Mod), the Universal Silent Voice reading time for unvoiced lines, and the Unofficial Oblivion Patch's jail and
+  training fixes.
 - 45 to 60 fps handheld on Switch.
 
 ## Building
@@ -137,6 +139,8 @@ Most settings change in-game, in the Video and Controls menus. Oblivion.ini keys
 - [Controls] fMenuCursorSpeed=1.5, fMenuCursorAccel=1: menu mouse cursor speed and acceleration
 - [Controls] iConsoleKey=41: the console's key as a DirectInput code (41 is the key left of 1)
 - [HAVOK] bPhysicsInterpolation=1: fixed-step physics drawn with interpolation, when iUpdateType=0
+- [GamePlay] bSilentLineReadTime=1, fSilentLineCharTime=0.06, fSilentLineMinTime=2: a dialogue line with no voice file
+  stays up for its reading time (seconds per character, at least the minimum) instead of a fixed 2 seconds
 
 On Switch, bNativeResolution is 0 and bAdaptiveResolution 1, plus:
 

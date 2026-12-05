@@ -1,5 +1,8 @@
 // File src: OR PDB (W:/Altar/Oblivion/Sources/Oblivion/Interface/Menus/QuickKeysMenu.cpp).
 #include "BSHavok/bhkBlendController.h"
+#ifdef TES4_OBSE
+#include "OBSE/Ext_CustomSpellIcons.h"
+#endif
 #include "BSHavok/bhkCharacterController.h"
 #include "BSHavok/bhkCollisionObject.h"
 #include "BSHavok/bhkEntityListener.h"
@@ -803,6 +806,11 @@ void QuickKeysMenu::DisplaySelectionMenu(SInt32 iQuickKey)
         {
             TESForm* pitem = (QuickKeyList[i].m_pkHead)->m_element;
             SpellItem* pspell = dynamic_cast<SpellItem*>(pitem);
+#ifdef TES4_OBSE
+            if (pspell && CustomSpellIcon(pspell))
+                _snprintf(picon, sizeof(picon) - 1, "Menus\\Icons\\%s", CustomSpellIcon(pspell));
+            else
+#endif
             if (pspell)
                 sprintf(picon, "%s\\%s\\%s", "Menus", "Icons", pspell->GetCostliestEffect((MagicSystem::Range)3, false)->GetEffectSetting()->GetTextureName());
             else

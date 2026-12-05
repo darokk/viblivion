@@ -203,6 +203,34 @@ static float g_fDialogZoomProgress = 1.0f;
 // GLOBAL PC1.2.1 0x00B36B00 XB1.2.1 ? PC1.2 0x00B36B00 PC1.1 0x00AFBE14 PC1.0 0x00AE286C XB1.0 ?. Name src: OR PDB
 extern SettingT<GameSettingCollection> fDialogSpeachDelay;
 #include "TESShared/BSTimer.h"
+#ifdef TES4_OBSE
+#include "TESShared/Settings/XINISetting.h"
+// A line without a voice file gets a silent sound handle (ID -100) and used to move on after the fixed 2 s of
+// speaking mode 2, however long its text. Hold it for its reading time instead, as the Universal Silent Voice OBSE
+// plugin did for unvoiced mods: fSilentLineCharTime seconds per character, at least fSilentLineMinTime.
+SettingT<INISettingCollection> bSilentLineReadTime("bSilentLineReadTime:GamePlay", true);
+SettingT<INISettingCollection> fSilentLineCharTime("fSilentLineCharTime:GamePlay", 0.06f);
+SettingT<INISettingCollection> fSilentLineMinTime("fSilentLineMinTime:GamePlay", 2.0f);
+static float s_fSilentLineHold = -1.0f;   // what is left of the current silent line's hold; < 0 until measured
+
+// True while the current silent line still needs time on screen.
+static bool HoldSilentLine(Tile* apText, float afDelta)
+{
+    if (s_fSilentLineHold < 0.0f)
+    {
+        const char* ptext = apText ? apText->GetString(Tile::eString) : 0;
+        float fchar = fSilentLineCharTime.uValue.f > 0.0f ? fSilentLineCharTime.uValue.f : 0.0f;
+        float fread = (ptext ? (float)strlen(ptext) : 0.0f) * fchar + *fDialogSpeachDelay.GetFloatPtr();
+        if (fread < fSilentLineMinTime.uValue.f)
+            fread = fSilentLineMinTime.uValue.f;
+        s_fSilentLineHold = fread > 2.0f ? fread - 2.0f : 0.0f;   // mode 2 already showed it for 2 s
+    }
+    if (s_fSilentLineHold <= 0.0f)
+        return false;
+    s_fSilentLineHold -= afDelta;
+    return true;
+}
+#endif
 
 // Name & locals src: OR PDB.
 // FUNCTION PC1.2.1 0x0059F640 XB1.2.1 0x82306980 PC1.2 0x0059F4F0 PC1.1 0x00591F80 PC1.0 0x00592180 XB1.0 ?.
@@ -265,6 +293,12 @@ void DialogMenu::DoIdle()
         {
             if (pHigh->GetSoundHandle((ACTOR_SOUND_HANDLE)ACTOR_SOUND_HANDLE_VOICE) && !((TESGameSoundHandle*)pHigh->GetSoundHandle(ACTOR_SOUND_HANDLE_VOICE))->IsPlaying())
             {
+#ifdef TES4_OBSE
+                if (bSilentLineReadTime.uValue.b && ((TESGameSoundHandle*)pHigh->GetSoundHandle(ACTOR_SOUND_HANDLE_VOICE))->GetID() == -100
+                    && HoldSilentLine(pText, appTimer.GetSeconds()))
+                    return;
+                s_fSilentLineHold = -1.0f;
+#endif
                 this->iSpeakingMode = 4;
                 fSpeakingTimer = *fDialogSpeachDelay.GetFloatPtr() + 1.0;
             }
@@ -283,6 +317,9 @@ void DialogMenu::DoIdle()
     }
     else if (iSpeakingMode == 2)
     {
+#ifdef TES4_OBSE
+        s_fSilentLineHold = -1.0f;   // a new line: measured again when its 2 s are up
+#endif
         fSpeakingTimer -= appTimer.GetSeconds();
         if (fSpeakingTimer <= 0.0f)
             iSpeakingMode = 3;
