@@ -214,6 +214,11 @@ public:
     void RemoveHitEffect(MagicHitEffect* apEffect);
 protected:
     BSSimpleList<MagicHitEffect*>* pHitEffects; // 34 hit effects linked in saves. Name src: OR PDB
+#ifdef TES4_FPS_UNLOCK
+    double dElapsedSeconds;
+    float fLastElapsedSeconds;
+    bool bHasElapsedSeconds;
+#endif
 public:
     // Name & args src: OR PDB.
     // FUNCTION PC1.2.1 0x0068EE90 XB1.2.1 0x82446E38 PC1.2 0x0068E8D0 PC1.1 0x00678330 PC1.0 0x006785C0 XB1.0 ?.

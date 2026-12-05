@@ -1424,6 +1424,8 @@ void bhkCharacterController::InitShapes(bhkCharacterControllerCinfo* apInfo)
         else
         {
             // one vertical capsule and the convex hull alternative
+            // the shape is centred on the origin: RotCenter applies the bound centre x/y and fCenter the height
+            top = NiPoint3::ZERO;
             fhght = ext.z + ext.z;
             frad = (ext.x + ext.y) * 0.5;
             top.z = ext.z - frad + top.z;

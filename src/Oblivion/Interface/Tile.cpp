@@ -3280,7 +3280,7 @@ bool Tile::UpdateTile()
                             }
                             bfNeedsUpdate |= 0x10;
                         }
-                        else if (!(fScale <= 0.0f))
+                        else if (fScale >= 0.0f)
                         {
                             if (fScale == 0.0f)
                                 fScale = 100.0f;

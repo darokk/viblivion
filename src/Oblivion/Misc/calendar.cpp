@@ -29,6 +29,11 @@ void Calendar::InitGlobals()
     pGameHour = (TESGlobal*)TESForm::GetFormByNumericID(0x38);
     pGameDaysPassed = (TESGlobal*)TESForm::GetFormByNumericID(0x39);
     pTimeScale = (TESGlobal*)TESForm::GetFormByNumericID(0x3A);
+#ifdef TES4_FPS_UNLOCK
+    dGameHour = 0.0;
+    fLastGameHour = 0.0f;
+    bHasGameHour = false;
+#endif
 }
 
 // Name src: OR PDB.
@@ -93,6 +98,47 @@ extern Setting* pGSDay[7];
 // FUNCTION PC1.2.1 0x004029E0 XB1.2.1 0x82112D30 PC1.2 0x004029F0 PC1.1 0x00402900 PC1.0 0x00402840 XB1.0 ?.
 void Calendar::Update(float afSeconds)
 {
+#ifdef TES4_FPS_UNLOCK
+    // Accumulate in IEEE-754 double to prevent float32 ULP drift at high frame rates, while resyncing whenever
+    // external game logic (load game, wait/sleep, fast travel, scripts, console) updates pGameHour directly.
+    float fCurHour = pGameHour->GetValue();
+    if (!bHasGameHour || fCurHour != fLastGameHour)
+        dGameHour = (double)fCurHour;
+    double dHour = (double)pTimeScale->GetValue() * (double)afSeconds / 3600.0 + dGameHour;
+    if (dHour > 24.0)
+    {
+        float fDay = pGameDay->GetValue();
+        float fMonth = pGameMonth->GetValue();
+        float fYear = pGameYear->GetValue();
+        UInt16 sDaysInMonth = Date::GetDaysInMonth((CALENDAR_MONTH)((SInt8)fMonth));
+        do
+        {
+            dHour -= 24.0;
+            fDay += 1.0f;
+            if (pPlayer && pPlayer->IsVampire())
+                pPlayer->IncMiscStat(PlayerCharacter::MSL_DAYS_AS_A_VAMPIRE, 1);
+            pGameDaysPassed->SetValue(pGameDaysPassed->GetValue() + 1.0f);
+        } while (dHour > 24.0);
+        if (fDay > sDaysInMonth)
+        {
+            fDay -= sDaysInMonth;
+            fMonth += 1.0f;
+            if (fMonth >= 12.0f)
+            {
+                fMonth -= 12.0f;
+                fYear += 1.0f;
+                this->pGameYear->SetValue(fYear);
+            }
+            this->pGameMonth->SetValue(fMonth);
+        }
+        this->pGameDay->SetValue(fDay);
+    }
+    dGameHour = dHour;
+    float fHour = (float)dHour;
+    fLastGameHour = fHour;
+    bHasGameHour = true;
+    this->pGameHour->SetValue(fHour);
+#else
     float fHour = pTimeScale->GetValue() * afSeconds / 3600.0f + pGameHour->GetValue();
     if (fHour > 24.0f)
     {
@@ -123,6 +169,7 @@ void Calendar::Update(float afSeconds)
         this->pGameDay->SetValue(fDay);
     }
     this->pGameHour->SetValue(fHour);
+#endif
 }
 
 // Name src: OR PDB.

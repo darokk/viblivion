@@ -1938,7 +1938,8 @@ private:
         h += "layout(location = " + Str(kLocColor0) + ") out vec4 out_C0;\n";
         h += "layout(location = " + Str(kLocColor0 + 1) + ") out vec4 out_C1;\n";
         h += "layout(location = " + Str(kLocFog) + ") out float out_Fog;\n";
-        h += "out float gl_ClipDistance[6];\n\n";
+        h += "out float gl_ClipDistance[6];\n";
+        h += "invariant gl_Position;\n\n";
 
         std::string v[kNumVaryings];
         for (uint32_t i = 0; i < 8; i++)

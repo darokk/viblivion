@@ -1,6 +1,7 @@
 // File src: TDU PDB (/Eden-prog/Games/TestDrive/Dev/Libs/Xenon/MiddleWare/Havok3.1.1/obj/xenon-net_7-1/havok_2_client/release/hkcollide/hkTypedBroadPhaseDispatcher.obj).
 
 #include <hkbase/htl/hkPointerMapBase.h>
+#include <hkbase/string/hkString.h>
 #include <hkcollide/agent/hkCollidable.h>
 #include <hkcollide/dispatch/broadphase/hkBroadPhaseListener.h>
 #include <hkcollide/dispatch/broadphase/hkNullBroadPhaseListener.h>
@@ -60,6 +61,18 @@ hkTypedBroadPhaseDispatcher::hkTypedBroadPhaseDispatcher()
 	}
 }
 
+#ifdef TES4_PTR64
+static HK_FORCE_INLINE hkUint32 hkHashBroadPhasePair(hkBroadPhaseHandle* a, hkBroadPhaseHandle* b)
+{
+	hkUint64 h = (reinterpret_cast<hkUlong>(a) >> 4) * 0x9E3779B97F4A7C15ULL;
+	h ^= (reinterpret_cast<hkUlong>(b) >> 4) * 0xBF58476D1CE4E5B9ULL;
+	h ^= h >> 30;
+	h *= 0x94D049BB133111EBULL;
+	h ^= h >> 31;
+	return static_cast<hkUint32>(h);
+}
+#endif
+
 // Name src: TDU PDB. Cancels every pair that is both added and deleted in the same update (either handle order) from both lists.
 // FUNCTION PC1.2.1 0x008D84F0 XB1.2.1 0x827EF230 PC1.2 0x00730730 PC1.1 0x007C19C0 PC1.0 0x007C1940 XB1.0 ?.
 // Cancels every pair that is both added and deleted in the same update (either handle order) from both lists.
@@ -86,6 +99,104 @@ void hkTypedBroadPhaseDispatcher::removeDuplicates(hkArray<hkTypedBroadPhaseHand
 		}
 		return;
 	}
+#ifdef TES4_PTR64
+	// Key on the full 128-bit sorted (m_a, m_b) pair; the 32-bit reinterpret_cast<uint64*>(&pair) trick reads only m_a on 64-bit.
+	struct PairSlot
+	{
+		hkBroadPhaseHandle* m_a;
+		hkBroadPhaseHandle* m_b;
+		int m_firstIdx;
+		int m_count;
+	};
+	int capacity = 64;
+	while (capacity < newPairs.m_size * 3)
+	{
+		capacity <<= 1;
+	}
+	const int mask = capacity - 1;
+	const int tableBytes = capacity * static_cast<int>(sizeof(PairSlot));
+	PairSlot* slots = static_cast<PairSlot*>(hkMemory::getInstance().allocateChunk(tableBytes, HK_MEMORY_CLASS_ARRAY));
+	hkString::memSet(slots, 0, tableBytes);
+
+	for (int i = 0; i < newPairs.m_size; i++)
+	{
+		hkBroadPhaseHandle* a = newPairs.m_data[i].m_a;
+		hkBroadPhaseHandle* b = newPairs.m_data[i].m_b;
+		if (a > b)
+		{
+			hkBroadPhaseHandle* t = a;
+			a = b;
+			b = t;
+		}
+		if (a == HK_NULL)
+		{
+			continue;
+		}
+		int idx = static_cast<int>(hkHashBroadPhasePair(a, b) & mask);
+		while (true)
+		{
+			PairSlot& slot = slots[idx];
+			if (slot.m_a == HK_NULL)
+			{
+				slot.m_a = a;
+				slot.m_b = b;
+				slot.m_firstIdx = i;
+				slot.m_count = 1;
+				break;
+			}
+			if (slot.m_a == a && slot.m_b == b)
+			{
+				slot.m_count++;
+				newPairs.m_data[i].m_a = HK_NULL;
+				break;
+			}
+			idx = (idx + 1) & mask;
+		}
+	}
+
+	for (int i = 0; i < delPairs.m_size; i++)
+	{
+		hkBroadPhaseHandle* a = delPairs.m_data[i].m_a;
+		hkBroadPhaseHandle* b = delPairs.m_data[i].m_b;
+		if (a > b)
+		{
+			hkBroadPhaseHandle* t = a;
+			a = b;
+			b = t;
+		}
+		if (a == HK_NULL)
+		{
+			continue;
+		}
+		int idx = static_cast<int>(hkHashBroadPhasePair(a, b) & mask);
+		while (true)
+		{
+			PairSlot& slot = slots[idx];
+			if (slot.m_a == HK_NULL)
+			{
+				break;
+			}
+			if (slot.m_a == a && slot.m_b == b)
+			{
+				if (slot.m_count > 0)
+				{
+					slot.m_count--;
+					if (slot.m_count == 0)
+					{
+						newPairs.m_data[slot.m_firstIdx].m_a = HK_NULL;
+					}
+					delPairs.m_size--;
+					delPairs.m_data[i] = delPairs.m_data[delPairs.m_size];
+					i--;
+				}
+				break;
+			}
+			idx = (idx + 1) & mask;
+		}
+	}
+
+	hkMemory::getInstance().deallocateChunk(slots, tableBytes, HK_MEMORY_CLASS_ARRAY);
+#else
 	hkPointerMapBase<unsigned __int64> map;
 	map.reserve(newPairs.m_size);
 	for (int i = 0; i < newPairs.m_size; i++)
@@ -138,6 +249,7 @@ void hkTypedBroadPhaseDispatcher::removeDuplicates(hkArray<hkTypedBroadPhaseHand
 			i--;
 		}
 	}
+#endif
 	int count = 0;
 	for (int i = 0; i < newPairs.m_size; i++)
 	{

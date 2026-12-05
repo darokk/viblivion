@@ -257,6 +257,11 @@ extern SettingT<GameSettingCollection> fHostileActorExteriorDistance;
 // Current game time.
 // GLOBAL PC1.2.1 0x00B3BCF0 XB1.2.1 0x82AF1658 PC1.2 0x00B3BCF0 PC1.1 0x00AFE400 PC1.0 0x00AE4C28 XB1.0 ?. Name src: OR PDB
 float fSystemTimeClock;
+#ifdef TES4_FPS_UNLOCK
+static double dSystemTimeClock = 0.0;
+static float fLastSystemTimeClock = 0.0f;
+static bool bHasSystemTimeClock = false;
+#endif
 
 // Step of the process lists update, for crash reports.
 // GLOBAL PC1.2.1 0x00B3BCF4 XB1.2.1 ? PC1.2 0x00B3BCF4 PC1.1 0x00AFE404 PC1.0 0x00AE4C2C XB1.0 ?. Name src: OR PDB
@@ -556,6 +561,11 @@ void ProcessLists::SetSystemTimeClock(float afvalue)
         fSystemTimeClock = 0.0f;
     if (_isnan(fSystemTimeClock) || !_finite(fSystemTimeClock))
         fSystemTimeClock = 0.0f;
+#ifdef TES4_FPS_UNLOCK
+    dSystemTimeClock = (double)fSystemTimeClock;
+    fLastSystemTimeClock = fSystemTimeClock;
+    bHasSystemTimeClock = true;
+#endif
 }
 
 // Name src: OR PDB.
@@ -570,7 +580,18 @@ void ProcessLists::UpdateProcessLists()
 #endif
     BSDoorHavokController::ReenableDoors();
     float fSecondspassed = appTimer.GetSeconds();
+#ifdef TES4_FPS_UNLOCK
+    if (!bHasSystemTimeClock || fSystemTimeClock != fLastSystemTimeClock)
+        dSystemTimeClock = (double)fSystemTimeClock;
+    dSystemTimeClock += (double)fSecondspassed;
+    if (dSystemTimeClock > 100000.0 || _isnan(dSystemTimeClock) || !_finite(dSystemTimeClock))
+        dSystemTimeClock = 0.0;
+    fSystemTimeClock = (float)dSystemTimeClock;
+    fLastSystemTimeClock = fSystemTimeClock;
+    bHasSystemTimeClock = true;
+#else
     SetSystemTimeClock(fSystemTimeClock + fSecondspassed);
+#endif
     SInt32 iFrameRate = (SInt32)(1.0f / fSecondspassed);
     float& fTimer = fSecondsPassedNoProcess;
     bool bRun = true;
