@@ -345,7 +345,7 @@ static const char* GlyphName(const char* apFile)
         if (*p == '\\' || *p == '/')
             pBase = p + 1;
     }
-    if (!_stricmp(pBase, "all_xbox_buttons.dds") || !_strnicmp(pBase, "icon_xbox_", 10))
+    if (!_stricmp(pBase, "all_xbox_buttons.dds") || !_strnicmp(pBase, "icon_xbox_", 10) || !_strnicmp(pBase, "hud_xbox_", 9))
         return pBase;
     return 0;
 }

@@ -54,6 +54,28 @@ NiTPointerListBase<DFALL<ContainerItemAndIndex * >, ContainerItemAndIndex * >::~
     this->RemoveAll();
 }
 
+#ifdef TES4_GAMEPAD_UI
+// Whether a looted container still holds anything its list would show (as UpdateList filters it).
+static bool ContainerHasItems(TESObjectREFR* apRef)
+{
+    if (!apRef)
+        return false;
+    Actor* pactor = dynamic_cast<Actor*>(apRef);
+    SInt32 icount = apRef->GetInventoryCount(false);
+    for (SInt32 i = 0; i < icount; i++)
+    {
+        ItemChange* pitem = apRef->GetInventoryItem(i, false);
+        if (!pitem)
+            continue;
+        bool bshown = pitem->GetCount() > 0 && pitem->ShouldDisplayItem(pactor, false, true, true, false);
+        delete pitem;
+        if (bshown)
+            return true;
+    }
+    return false;
+}
+#endif
+
 // FUNCTION PC1.2.1 0x00597AF0 XB1.2.1 0x822FC938 PC1.2 0x00597A50 PC1.1 0x0058B2E0 PC1.0 0x0058B540 XB1.0 ?.
 // GLOBAL PC1.2.1 0x00B3B278 XB1.2.1 ? PC1.2 0x00B3B278 PC1.1 0x00AFBCA8 PC1.0 0x00AE2700 XB1.0 ?. Name src: OR PDB
 bool bTakeAll;
@@ -173,7 +195,14 @@ void ContainerMenu::DoWheelMove(SInt32 aiID, Tile* apTarget)
 // FUNCTION PC1.2.1 0x00598710 XB1.2.1 0x822FFA80 PC1.2 0x00598630 PC1.1 0x0058B300 PC1.0 0x0058B560 XB1.0 ?.
 void ContainerMenu::DoIdle()
 {
-    if ((appMain->GetControls()->GetUserAction(UACTN_ACTIVATE, TF_PRESSED) && appMain->GetControls()->cControlMap[0][5] != 0x1C)
+#ifdef TES4_GAMEPAD_UI
+    // On a pad A is both Activate and the button that takes the focused item, so Activate closing the menu (the PC's
+    // second E press) shut it after every single item. With the pad B closes it, or taking the last item.
+    bool bActivateCloses = !PAD_UI();
+#else
+    bool bActivateCloses = true;
+#endif
+    if ((bActivateCloses && appMain->GetControls()->GetUserAction(UACTN_ACTIVATE, TF_PRESSED) && appMain->GetControls()->cControlMap[0][5] != 0x1C)
         || (appMain->GetControls()->GetUserAction(UACTN_MENUMODE, TF_PRESSED) && appMain->GetControls()->cControlMap[0][0xF] != 0x1C))
     {
         if (Interface::IsTopMenuID(Interface::eContainerMenu) && !Interface::IsConsoleVisible())
@@ -933,6 +962,14 @@ void ContainerMenu::DoClick(SInt32 aiID, Tile* apTarget)
                     }
                     ResetQuantities();
                     UpdateList();
+#ifdef TES4_GAMEPAD_UI
+                    if (PAD_UI() && !bIsBarter && !bIsPickPocket && psource != pPlayer && !ContainerHasItems(pContainer))
+                    {
+                        delete pitem;
+                        Close();   // nothing left to take
+                        return;
+                    }
+#endif
                 }
             }
             delete pitem;
