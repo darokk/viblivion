@@ -40,14 +40,22 @@ private:
     void Animate();
     void Fill();
 
+    void PlaceSlot(SInt32 aiSlot);
+
     Tile* pCenter;              // the wheel's centre: everything is placed around it
     Tile* pBackground;
     Tile* pName;                // the selected slot's contents
     Tile* pDetail;              // its key number, or "Empty"
     Tile* pHints;
+    Tile* pVignette;
+    Tile* pHubIcon;             // the selected slot's icon, large in the hub
     Tile* apSlots[NUM_SLOTS];
-    Tile* apGlow[NUM_SLOTS];
+    Tile* apGlow[NUM_SLOTS];    // the slot's selected slice (lit, popped out, gilt edged)
+    Tile* apIcon[NUM_SLOTS];
+    Tile* apBadge[NUM_SLOTS];   // the item count, for a stack
+    Tile* apCount[NUM_SLOTS];
     float afGlow[NUM_SLOTS];    // the highlight's fade, 0..1
+    char aacIcon[NUM_SLOTS][260];
     SInt32 iSelected;
     UInt32 uiLastTick;
     float fScale;               // UI units per wheel art pixel
