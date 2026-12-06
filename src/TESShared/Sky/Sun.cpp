@@ -251,14 +251,14 @@ void Sun::Update(Sky* apSky, float afSecondsPassed)
         NiProperty* pProperty;
         if (Sun_IsSunShader(spSunBase) && (pProperty = spSunBase->GetProperty(NiProperty::SHADE)) != 0)
         {
-            ((SkyShaderProperty*)pProperty)->VertexColor = NiColorA(apSky->SkyColor[5].r, apSky->SkyColor[5].g, apSky->SkyColor[5].b, fAlpha);
+            ((SkyShaderProperty*)pProperty)->VertexColor = NiColorA(apSky->SkyColor[5].r, apSky->SkyColor[5].g, apSky->SkyColor[5].b, fFade);
         }
     }
     {
         NiProperty* pProperty;
         if (Sun_IsSunShader(spSunGlare) && (pProperty = spSunGlare->GetProperty(NiProperty::SHADE)) != 0)
         {
-            ((SkyShaderProperty*)pProperty)->VertexColor = NiColorA(apSky->SkyColor[5].r, apSky->SkyColor[5].g, apSky->SkyColor[5].b, fGlare);
+            ((SkyShaderProperty*)pProperty)->VertexColor = NiColorA(apSky->SkyColor[5].r, apSky->SkyColor[5].g, apSky->SkyColor[5].b, fAlpha);
         }
     }
     // Sun position across the sky: x runs from +extreme at sunrise to -extreme at sunset, and back through the night.

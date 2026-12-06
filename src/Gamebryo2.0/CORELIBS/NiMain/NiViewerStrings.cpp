@@ -105,7 +105,7 @@ char* NiGetViewerString(const char* pcPrefix, float fValue)
 // FUNCTION PC1.2.1 0x0070FBE0 XB1.2.1 0x82602B08 PC1.2 0x008DB240 PC1.1 0x0070C110 PC1.0 0x0070C2F0 XB1.0 ?.
 char* NiGetViewerString(const char* pPrefix, const void* pValue)
 {
-    size_t uiLen = strlen(pPrefix) + 16;
+    size_t uiLen = strlen(pPrefix) + (sizeof(void*) > 4 ? 24 : 16);
     char* pcString = new char[uiLen];
     NiSprintf(pcString, uiLen, "%s = %p", pPrefix, pValue);
     return pcString;

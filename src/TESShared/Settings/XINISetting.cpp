@@ -134,6 +134,16 @@ bool INISettingCollection::ReadSetting(Setting& arSetting)
             {
             case 6:
             {
+#ifdef TES4_MOD_LIMITS
+                // only sArchiveList reads past 255 characters: other string settings go into fixed path buffers
+                if (!_stricmp(arSetting.Key(), "sArchiveList:Archive"))
+                {
+                    char acLongValue[0x2000];
+                    GetPrivateProfileString(pmainKey, psubKey, arSetting.uValue.str, acLongValue, sizeof(acLongValue), pSettingFile);
+                    arSetting.operator=(acLongValue);
+                    break;
+                }
+#endif
                 GetPrivateProfileString(pmainKey, psubKey, arSetting.uValue.str, acValue, 0x100, pSettingFile);
                 arSetting.operator=(acValue);
                 break;

@@ -3120,8 +3120,11 @@ void Main::DrawWorld(BSRenderedTexture* apDestination)
 
 #ifndef XENON
 #ifdef TES4_FPS_UNLOCK
-    // A scaled scene renders into its own target, without the multisampled back buffer.
-    bool bHighDetail = Renderer::eMode >= 2 && !(BSShaderManager::bImageSpaceEffects && FpsUnlock::QSceneScaled());
+    // A scaled scene keeps multisampling: it draws into the top-left corner of the multisampled back buffer, the
+    // scaled target's size, and that corner is resolved into the target.
+    bool bHighDetail = Renderer::eMode >= 2;
+    bool bScaledCorner = bHighDetail && BSShaderManager::bImageSpaceEffects && FpsUnlock::QSceneScaled();
+    RECT kSceneCorner = {0, 0, 0, 0};
 #else
     bool bHighDetail = Renderer::eMode >= 2;
 #endif
@@ -3132,7 +3135,20 @@ void Main::DrawWorld(BSRenderedTexture* apDestination)
         pTarget = BSShaderManager::pTextureManager->BorrowRenderedTexture(pRenderer, BSTextureManager::TEX_MAIN_IMAGESPACE);
 #ifndef XENON
         if (bHighDetail)
+        {
+#ifdef TES4_FPS_UNLOCK
+            if (bScaledCorner)
+            {
+                float fW = (float)pRenderer->GetBackbufferWidth(), fH = (float)pRenderer->GetBackbufferHeight();
+                kSceneCorner.right = (LONG)MAINRENDER_TARGET_WIDTH(pTarget);
+                kSceneCorner.bottom = (LONG)MAINRENDER_TARGET_HEIGHT(pTarget);
+                // A quarter pixel over, so the viewport's truncation lands on the target's size.
+                Main::WorldRootCamera()->SetViewPort(NiRect<float>(0.0f, ((float)kSceneCorner.right + 0.25f) / fW, 1.0f,
+                    1.0f - ((float)kSceneCorner.bottom + 0.25f) / fH));
+            }
+#endif
             BSRenderedTexture::StartOffscreen(7, pRenderer->GetDefaultRenderTargetGroup());
+        }
         else
 #endif
         {
@@ -3253,6 +3269,15 @@ void Main::DrawWorld(BSRenderedTexture* apDestination)
         if (((NiD3DRenderer*)NiRenderer::GetRenderer())->GetFrameState() || ((NiD3DRenderer*)NiRenderer::GetRenderer())->GetOffScreenFrameState())
             BSRenderedTexture::StopOffscreen();
 #ifndef XENON
+#ifdef TES4_FPS_UNLOCK
+        if (bScaledCorner)
+        {
+            NiDX92DBufferData* pSource = (NiDX92DBufferData*)pRenderer->GetDefaultRenderTargetGroup()->GetBufferRendererData(0);
+            NiDX92DBufferData* pDest = (NiDX92DBufferData*)pTarget->GetTexture()->GetBuffer()->GetRendererData();
+            pRenderer->m_pkD3DDevice9->StretchRect(pSource->GetSurface(), &kSceneCorner, pDest->GetSurface(), 0, D3DTEXF_NONE);
+        }
+        else
+#endif
         if (bHighDetail)
             MainRenderPass_CopyBackBuffer(((NiD3DRenderer*)NiRenderer::GetRenderer()), pTarget);
 #endif
@@ -4693,6 +4718,8 @@ int WINAPI WinMain(HINSTANCE hInInstance, HINSTANCE hPrevInstance, LPSTR pCmdLin
     {
 #ifdef TES4_SDL
         port::PumpEvents();
+        if (appMain->bQuitGame)
+            break;
         if (!port::IsWindowActive() && !tes->bRunningCellTests && !tes->bRunningCellTests2
 #else
         while (PeekMessageA(&kMsg, 0, 0, 0, PM_REMOVE))

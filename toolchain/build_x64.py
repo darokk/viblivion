@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TC = os.path.join(ROOT, 'toolchain')
 SDL = os.environ.get('TES4_SDL') != '0'
 OUT = os.path.join(ROOT, 'build', 'x64' if SDL else 'x64-win32')
-EXTRA_DEFINES = ['TES4_FPS_UNLOCK', 'TES4_OBSE', 'TES4_X64', 'TES4_PTR64', '_WIN32_WINNT=0x0601', 'WINVER=0x0601']
+EXTRA_DEFINES = ['TES4_FPS_UNLOCK', 'TES4_MOD_LIMITS', 'TES4_OBSE', 'TES4_X64', 'TES4_PTR64', '_WIN32_WINNT=0x0601', 'WINVER=0x0601']
 DEPS = os.path.join(TC, 'deps')
 SDL_DIR = os.path.join(DEPS, 'SDL2-2.30.12')
 OAL_DIR = os.path.join(DEPS, 'openal-soft-1.25.2-bin')

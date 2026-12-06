@@ -700,6 +700,10 @@ static void TargetSize(SInt32& aiWidth, SInt32& aiHeight)
 
 NiDX9Renderer::FramebufferMode Renderer::QSettingsFramebufferMode()
 {
+#ifdef __SWITCH__
+    if (Renderer::iMultiSamples.uValue.i > 4)   // a saved 8x: the most the Switch offers (IsMultiSampleTypeSupported)
+        Renderer::iMultiSamples.uValue.i = 4;
+#endif
 #ifdef TES4_FPS_UNLOCK
     SInt32 iMode = Renderer::iMultiSamples.uValue.i <= 1 ? 0 : Renderer::iMultiSamples.uValue.i;   // HDR keeps it too
 #else
@@ -1131,6 +1135,10 @@ UInt32 Renderer::iBackBufferCount = 1;
 bool IsMultiSampleTypeSupported(SInt32 aiSamples)
 {
     NiDX9Renderer* pRenderer = Renderer::spRenderer.m_pObject;
+#ifdef __SWITCH__
+    if (aiSamples > 4)   // 8x costs the Switch's GPU too much; adaptive resolution then blurs to pay for it
+        return false;
+#endif
 #ifdef TES4_FPS_UNLOCK
     if (pRenderer)   // HDR multisamples too (a float back buffer, Renderer::Init)
 #else

@@ -332,7 +332,7 @@ const char* GamepadUI::PadEntityTrait(const char* apEntity, const char* apFile)
 
 // The pad family whose glyphs show (port::PadFamily); the last pad used keeps it while the keys are in use.
 static SInt32 s_iGlyphFamily = port::PAD_FAMILY_XBOX;
-static const char* const kapGlyphFolder[] = { 0, "steamdeck", "nintendo", "steamdeck", "steamdeck" };   // Xbox keeps the game's art
+static const char* const kapGlyphFolder[] = { 0, "playstation", "nintendo", "steamdeck", "steamdeck" };   // Xbox keeps the game's art
 
 // The game file name of a glyph texture (a path's last part), or 0.
 static const char* GlyphName(const char* apFile)

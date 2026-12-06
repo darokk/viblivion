@@ -646,8 +646,14 @@ bool ArchiveManager::OpenMasterArchives()
     char* pfilename = strtok(pstring, ",");
 #else
     SendInitFlowMessage("Loading master archives");
+#ifdef TES4_MOD_LIMITS
+    // a list past 255 characters keeps retail's room for plugin archives after it
+    char* pstring = static_cast<char*>(
+        g_formHeap.AllocateMemory(0x8000 + strlen(ArchiveManager::sMasterArchiveList.uValue.str), 1));
+#else
     char* pstring = static_cast<char*>(
         g_formHeap.AllocateMemory(0x8000, 1));
+#endif
     strcpy(pstring, ArchiveManager::sMasterArchiveList.uValue.str);
 
     char pPlugArchivePath[260];

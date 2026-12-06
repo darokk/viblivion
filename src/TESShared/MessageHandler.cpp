@@ -72,6 +72,12 @@
 #include <hkvisualize/hkDebugDisplay.h>
 #include <intrin.h>
 #include <mbstring.h>
+#ifdef TES4_MOD_LIMITS
+#include "TESShared/Settings/XINISetting.h"
+#include <mutex>
+#include <string>
+#include <unordered_set>
+#endif
 #include <new>
 #include "Oblivion/AI/Actor.h"
 #include "Oblivion/AI/ArrowProjectile.h"
@@ -756,10 +762,34 @@ const char* GetWarningFileName()
 
 
 #ifndef XENON
+#ifdef TES4_MOD_LIMITS
+// Retail drops every warning; [General] bLogWarnings writes each distinct one to Warnings.txt.
+static SettingT<INISettingCollection> bLogWarnings("bLogWarnings:General", false);
+static std::mutex s_kWarningLock;
+static std::unordered_set<std::string>* s_pWarningsSeen;
+static FILE* s_pWarningLog;
+#endif
+
 // Name & args src: OR PDB.
 // FUNCTION PC1.2.1 0x004943A0 XB1.2.1 - PC1.2 F0x0060CE30 PC1.1 F0x007C4820 PC1.0 F0x007B5DF0 XB1.0 -.
 int MessageHandler::Warning(char const * apMessage)
 {
+#ifdef TES4_MOD_LIMITS
+    if (!bLogWarnings.uValue.b || !apMessage)
+        return 0;
+    std::lock_guard<std::mutex> kLock(s_kWarningLock);
+    if (!s_pWarningsSeen)
+        s_pWarningsSeen = new std::unordered_set<std::string>;
+    if (s_pWarningsSeen->size() >= 10000 || !s_pWarningsSeen->insert(apMessage).second)
+        return 0;
+    if (!s_pWarningLog)
+        s_pWarningLog = fopen("Warnings.txt", "wb");
+    if (s_pWarningLog)
+    {
+        fputs(apMessage, s_pWarningLog);
+        fflush(s_pWarningLog);
+    }
+#endif
     return 0;
 }
 
@@ -790,6 +820,11 @@ SInt32 MessageHandler::VSend(TES_MESSAGE_TYPES aeType, const char* apMessage, va
 {
     char acBuffer[0x32C8];
     SInt32 iResult = 0;
+#ifdef TES4_MOD_LIMITS
+    // skip formatting warnings nobody logs
+    if (aeType == M_WARNING && !bLogWarnings.uValue.b)
+        return 0;
+#endif
     if (pHandler)
     {
         SInt32 iLength = vsprintf(acBuffer, apMessage, aList);

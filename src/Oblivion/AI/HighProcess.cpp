@@ -4781,6 +4781,37 @@ void HighProcess::LoadGame(UInt32 aiFlags, UInt32 aiCurrentFlags, MobileObject* 
     }
 }
 
+#ifdef TES4_GAMEPAD_UI
+// Third person, while the stick moves the player along its angle (g_kPCAnalogMove): turns the body so the playing walk
+// or run cycle faces the way the player moves, not up to 45 degrees off it.
+static void TurnPlayerToStick(Animation* apAnim)
+{
+    if (!apAnim || !pPlayer->Is3rdPerson() || pPlayer->GetHorse() || pPlayer->IsDying())
+        return;
+    float cycle;   // heading of the cycle's own direction, clockwise from forward
+    switch (TESAnimGroup::GetType(apAnim->GetGroup(AGS_LOWER_BODY)))
+    {
+    case ANIM_GROUP_MOVE_FORWARD: case ANIM_GROUP_FAST_FORWARD: cycle = 0.0f; break;
+    case ANIM_GROUP_MOVE_RIGHT: case ANIM_GROUP_FAST_RIGHT: cycle = NI_HALF_PI; break;
+    case ANIM_GROUP_MOVE_BACK: case ANIM_GROUP_FAST_BACK: cycle = NI_PI; break;
+    case ANIM_GROUP_MOVE_LEFT: case ANIM_GROUP_FAST_LEFT: cycle = -NI_HALF_PI; break;
+    default: return;
+    }
+    float turn = atan2f(g_kPCAnalogMove.fX, g_kPCAnalogMove.fY) - cycle;
+    if (turn > NI_PI)
+        turn -= NI_TWO_PI;
+    else if (turn < -NI_PI)
+        turn += NI_TWO_PI;
+    NiAVObject* proot = pPlayer->Get3D() ? pPlayer->GetActorBone(pPlayer->Get3D(), "Bip01") : 0;
+    if (proot)
+    {
+        NiMatrix3 kRotate;
+        kRotate.MakeZRotation(turn);
+        proot->SetRotate(kRotate);
+    }
+}
+#endif
+
 // Ragdoll body found under a skeleton root. Names unknown.
 
 // Moves the actor by its animation velocity.
@@ -4878,6 +4909,10 @@ void HighProcess::Move(MobileObject* apRef, NiPoint3 aSideVec)
         apRef->SetPosition(newPos);
         return;
     }
+#ifdef TES4_GAMEPAD_UI
+    if (apRef == pPlayer && g_kPCAnalogMove.bActive && !apRef->IsKnockedOut() && !apRef->IsDead(false) && !bCurrentlyReanimating)
+        TurnPlayerToStick(anim);
+#endif
     apRef->Move(frameTime, velocity, GetMoveMode());
     TESObjectCELL* cell = apRef->GetParentCell();
     if (!cell)

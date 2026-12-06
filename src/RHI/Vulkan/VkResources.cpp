@@ -1274,6 +1274,10 @@ HRESULT VulkanDevice::W_StretchRect(Surface* pSrc, const RECT* pSrcRect, Surface
                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
         bool bWhole = r.extent.width == s->Width() && r.extent.height == s->Height() && d->Width() == s->Width() &&
                       d->Height() == s->Height();
+        // A scaled scene: the back buffer's top-left corner resolved into the whole of a smaller target.
+        bool bCorner = sr.left == 0 && sr.top == 0 && dr.left == 0 && dr.top == 0 &&
+                       r.extent.width == d->Width() && r.extent.height == d->Height();
+        bWhole = bWhole || bCorner;
         if (bWhole && m_pBackBuffer1x && !m_bBackBufferSingle && s->m_pStorage == m_pBackBuffer->m_pStorage)
         {
             // The scene left the back buffer: the rest of the frame draws single-sample, starting from the resolve.

@@ -5247,7 +5247,9 @@ void PlayerCharacter::Update(float afDelta)
     {
         if (pPlayer->pCurrentProcess->pCurrentPackage)
         {
-            delete pPlayer->pCurrentProcess->pCurrentPackage;
+            // Only delete dynamically created packages; static ESM packages (e.g. via AddScriptPackage) are owned by TESDataHandler::listPackages.
+            if (pPlayer->pCurrentProcess->pCurrentPackage->GetIsCreated())
+                delete pPlayer->pCurrentProcess->pCurrentPackage;
             pPlayer->pCurrentProcess->pCurrentPackage = 0;
         }
         if (pPlayer->pCurrentProcess->GetRunOncePackage())

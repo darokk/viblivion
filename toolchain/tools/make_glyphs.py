@@ -1,6 +1,6 @@
 """Controller prompt glyphs (toolchain/glyphs) from Kenney's Input Prompts pack (CC0); needs ImageMagick 7.
 
-usage: python -I toolchain/tools/make_glyphs.py <pack folder holding "Nintendo Switch" and "Steam Deck">
+usage: python -I toolchain/tools/make_glyphs.py <pack folder holding "Nintendo Switch", "PlayStation Series" and "Steam Deck">
 """
 import os, shutil, subprocess, sys, tempfile
 
@@ -14,7 +14,13 @@ FAMILIES = {
         'lb': 'switch_button_l', 'rb': 'switch_button_r', 'lt': 'switch_button_zl', 'rt': 'switch_button_zr',
         'ls': 'switch_stick_l_press', 'rs': 'switch_stick_r_press', 'back': 'switch_button_minus',
         'forward': 'switch_button_plus'}),
-    'steamdeck': ('Steam Deck', False, {
+    'playstation': ('PlayStation Series', True, {
+        'a': 'playstation_button_color_cross', 'b': 'playstation_button_color_circle',
+        'x': 'playstation_button_color_square', 'y': 'playstation_button_color_triangle',
+        'lb': 'playstation_trigger_l1', 'rb': 'playstation_trigger_r1', 'lt': 'playstation_trigger_l2',
+        'rt': 'playstation_trigger_r2', 'ls': 'playstation_button_l3', 'rs': 'playstation_button_r3',
+        'back': 'playstation5_button_create', 'forward': 'playstation5_button_options'}),
+    'steamdeck': ('Steam Deck', True, {
         'a': 'steamdeck_button_a', 'b': 'steamdeck_button_b', 'x': 'steamdeck_button_x', 'y': 'steamdeck_button_y',
         'lb': 'steamdeck_button_l1', 'rb': 'steamdeck_button_r1', 'lt': 'steamdeck_button_l2',
         'rt': 'steamdeck_button_r2', 'ls': 'steamdeck_stick_l_press', 'rs': 'steamdeck_stick_r_press',
@@ -56,7 +62,7 @@ def size_of(path):
 
 
 def plain(src, dst):
-    """The art as the Steam Deck shows it in Strikers: trimmed, about 40 px in a 64 px cell like the retail strip."""
+    """The art as is: trimmed, about 40 px in a 64 px cell like the retail strip."""
     magick(src, '-trim', '+repage', '-resize', '40x40', '-background', 'none', '-gravity', 'center',
            '-extent', '64x64', dst)
 

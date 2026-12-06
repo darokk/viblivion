@@ -243,7 +243,7 @@
 #include "TESShared/GlobalFunc.h"
 
 // GLOBAL PC1.2.1 0x00B33C80 XB1.2.1 0x82AEF838 PC1.2 0x00B33C80 PC1.1 0x00AEE680 PC1.0 0x00AD7C80 XB1.0 ?. Name src: inferred
-UInt8 g_aucSavedBipObjects[0x100];
+BIPOBJECT g_aucSavedBipObjects[16];
 
 extern SettingT<GameSettingCollection> fClothingArmorBase;
 extern SettingT<GameSettingCollection> fClothingClassScale;

@@ -122,8 +122,14 @@ HK_FORCE_INLINE void hkWorldMemoryWatchDog::watchMemory(hkWorld* world)
 // FUNCTION PC1.2.1 0x00898B70 XB1.2.1 0x827A2278 PC1.2 0x006F0FD0 PC1.1 0x0074C300 PC1.0 0x0074C370 XB1.0 ?.
 hkStepResult hkWorld::stepDeltaTime(hkReal physicsDeltaTime)
 {
+#ifdef TES4_PTR64
+	// restore the whole word: sse2neon reports ARM FZ as DAZ too, so clearing 0x8000 alone left FZ on for good
+	unsigned int savedCsr = _mm_getcsr();
+	_mm_setcsr(savedCsr | 0x8000);
+#else
 	unsigned int flushToZero = _mm_getcsr() & 0x8000;
 	_mm_setcsr(_mm_getcsr() | 0x8000);
+#endif
 	hkStepResult result = m_simulation->stepDeltaTime(this, physicsDeltaTime, physicsDeltaTime);
 	if (result == HK_STEP_RESULT_SUCCESS)
 	{
@@ -133,7 +139,11 @@ hkStepResult hkWorld::stepDeltaTime(hkReal physicsDeltaTime)
 			watchDog->watchMemory(this);
 		}
 	}
+#ifdef TES4_PTR64
+	_mm_setcsr(savedCsr);
+#else
 	_mm_setcsr((_mm_getcsr() & 0xFFFF7FFF) | flushToZero);
+#endif
 	return result;
 }
 
@@ -141,8 +151,14 @@ hkStepResult hkWorld::stepDeltaTime(hkReal physicsDeltaTime)
 // FUNCTION PC1.2.1 0x00898C90 XB1.2.1 0x827A23C0 PC1.2 0x006F10F0 PC1.1 0x0074C420 PC1.0 0x0074C490 XB1.0 ?.
 hkStepResult hkWorld::stepAsynchronously(hkReal physicsDeltaTime, hkReal frameDeltaTime)
 {
+#ifdef TES4_PTR64
+	// restore the whole word: sse2neon reports ARM FZ as DAZ too, so clearing 0x8000 alone left FZ on for good
+	unsigned int savedCsr = _mm_getcsr();
+	_mm_setcsr(savedCsr | 0x8000);
+#else
 	unsigned int flushToZero = _mm_getcsr() & 0x8000;
 	_mm_setcsr(_mm_getcsr() | 0x8000);
+#endif
 	hkStepResult result = m_simulation->stepDeltaTime(this, physicsDeltaTime, frameDeltaTime);
 	if (result == HK_STEP_RESULT_SUCCESS)
 	{
@@ -152,7 +168,11 @@ hkStepResult hkWorld::stepAsynchronously(hkReal physicsDeltaTime, hkReal frameDe
 			watchDog->watchMemory(this);
 		}
 	}
+#ifdef TES4_PTR64
+	_mm_setcsr(savedCsr);
+#else
 	_mm_setcsr((_mm_getcsr() & 0xFFFF7FFF) | flushToZero);
+#endif
 	return result;
 }
 
