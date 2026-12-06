@@ -1027,6 +1027,106 @@ bool QuickKeysMenu::DoGamepad(Interface::enumGamepadButtons aeButton, float afVa
 // Name src: OR PDB.
 // FUNCTION PC1.2.1 0x005C1F70 XB1.2.1 0x8233BB80 PC1.2 0x005C1DF0 PC1.1 0x005B3030 PC1.0 0x005B33F0 XB1.0 ?.
 #if defined(XENON) || defined(TES4_GAMEPAD_UI)
+// The current key's forms: equips, unequips or readies them (the pad d-pad on release, and the quick key wheel).
+void QuickKeysMenu::ApplyKey()
+{
+    QuickKeysMenu::CheckForItemsGone();
+    if (!QuickKeyList[QuickKeysMenu::GetCurrentKey()].IsEmpty())
+    {
+        UInt32 iquickCount = QuickKeyList[QuickKeysMenu::GetCurrentKey()].m_uiCount;
+        NiTListIterator pPos = QuickKeyList[QuickKeysMenu::GetCurrentKey()].m_pkHead;
+        for (UInt32 i = 0; i < iquickCount; i++)
+        {
+            TESForm* pquickItem = QuickKeyList[QuickKeysMenu::GetCurrentKey()].GetNext(pPos);
+            UInt32 uiType = pquickItem->GetFormType();
+            if (uiType != SPEL_ID)
+            {
+                bool bScroll = false;
+                if (uiType == BOOK_ID)
+                {
+                    TESObjectBOOK* pbook = dynamic_cast<TESObjectBOOK*>(pquickItem);
+                    if (pbook && pbook->GetScroll() && pbook->GetFormEnchanting())
+                    {
+                        pPlayer->SetSelectedScroll(pbook);
+                        bScroll = true;
+                    }
+                }
+                if (!bScroll)
+                {
+                    InventoryChanges* pinventory = InventoryChanges::GetInventoryChanges(pPlayer, pPlayer->HasContainer());
+                    if (pinventory)
+                    {
+                        ItemChange* pchange = pinventory->GetQuickKeyItem((TESBoundObject*)pquickItem, QuickKeysMenu::GetCurrentKey());
+                        if (pchange)
+                        {
+                        if (pchange->GetWorn(false))
+                        {
+                            bool bUnequip = true;
+                            if (pPlayer->GetCurrentAIProcess()->GetCurrentTorch(false)
+                                && pchange->pContainerObj == pPlayer->GetCurrentAIProcess()->GetCurrentTorch(false)->pContainerObj
+                                && !pPlayer->GetCurrentAIProcess()->GetCurrentTorch(false))
+                                bUnequip = false;
+                            if ((!pPlayer->GetCurrentAIProcess()->GetCurrentShield(false)
+                                    || pchange->GetItemChangeObject() != pPlayer->GetCurrentAIProcess()->GetCurrentShield(false)->GetItemChangeObject()
+                                    || pPlayer->GetCurrentAIProcess()->GetCurrentShield(false))
+                                && bUnequip && pPlayer->GetAnimAction() == ANIM_ACTION_NONE)
+                            {
+                                QuickKeysMenu::UpdateQuickKeyText(QuickKeyList[QuickKeysMenu::GetCurrentKey()].m_pkHead->m_element, true, 0);
+                                pPlayer->UnEquipObject(pchange->GetContainerObject(), pchange->GetCount(), pchange->pExtraObjectList->GetItem(), false, false, false);
+                                pPlayer->CheckShieldTorch(0, 0);
+                            }
+                        }
+                        else if (pPlayer->GetAnimAction() != ANIM_ACTION_NONE && (pquickItem->GetFormType() == ARMO_ID || pquickItem->GetFormType() == WEAP_ID))
+                        {
+                            if (pquickItem->GetFormType() == ARMO_ID)
+                                Interface::ShowText(sAnimationCanNotEquipArmor.uValue.str, 0, 1, -1.0f);
+                            else if (pquickItem->GetFormType() == WEAP_ID)
+                                Interface::ShowText(sAnimationCanNotEquipWeapon.uValue.str, 0, 1, -1.0f);
+                        }
+                        else
+                        {
+                            QuickKeysMenu::HideSelectionMenu();
+                            QuickKeysMenu::bApplied = true;
+                            QuickKeysMenu::UpdateQuickKeyText(QuickKeyList[QuickKeysMenu::GetCurrentKey()].m_pkHead->m_element, true, 1);
+                            pPlayer->EquipObject(pchange->GetContainerObject(), pchange->GetCount(), pchange->pExtraObjectList->GetItem(), 1, false);
+                            pPlayer->CheckShieldTorch(pchange->GetContainerObject(), 0);
+                        }
+                        delete pchange;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                if (pPlayer->GetSelectedScroll())
+                    pPlayer->SetSelectedScroll(0);
+                pPlayer->SetSelectedSpell(dynamic_cast<SpellItem*>(pquickItem));
+            }
+            BaseProcess* pProcess = pPlayer->GetCurrentAIProcess();
+            if (pProcess)
+                pProcess->RefreshMagicShaderEffects(pPlayer, true, true, false);
+        }
+    }
+}
+
+
+// The quick key wheel's choice: key aiKey becomes the current key just long enough to apply it.
+void QuickKeysMenu::UseQuickKey(SInt32 aiKey)
+{
+    if (aiKey < 0 || aiKey > 7)
+        return;
+    for (SInt32 i = 0; i < 3; i++)
+    {
+        QuickKeysMenu::iKey[i] = -1;
+        QuickKeysMenu::uiTime[i] = 0;
+    }
+    QuickKeysMenu::iKey[0] = aiKey;
+    QuickKeysMenu::bApplied = true;
+    QuickKeysMenu::ApplyKey();
+    QuickKeysMenu::iKey[0] = -1;
+}
+#endif
+#if defined(XENON) || defined(TES4_GAMEPAD_UI)
 #ifdef XENON
 void QuickKeysMenu::CheckQuickKeys()
 #else
@@ -1046,83 +1146,7 @@ void QuickKeysMenu::CheckPadQuickKeys()
     if ((SInt32)QuickKeysMenu::GetCurrentKey() >= 0 && QuickKeysMenu::QuickKeyReleased() && !QuickKeysMenu::bApplied && !bMenuMode)
     {
         QuickKeysMenu::bApplied = true;
-        QuickKeysMenu::CheckForItemsGone();
-        if (!QuickKeyList[QuickKeysMenu::GetCurrentKey()].IsEmpty())
-        {
-            UInt32 iquickCount = QuickKeyList[QuickKeysMenu::GetCurrentKey()].m_uiCount;
-            NiTListIterator pPos = QuickKeyList[QuickKeysMenu::GetCurrentKey()].m_pkHead;
-            for (UInt32 i = 0; i < iquickCount; i++)
-            {
-                TESForm* pquickItem = QuickKeyList[QuickKeysMenu::GetCurrentKey()].GetNext(pPos);
-                UInt32 uiType = pquickItem->GetFormType();
-                if (uiType != SPEL_ID)
-                {
-                    bool bScroll = false;
-                    if (uiType == BOOK_ID)
-                    {
-                        TESObjectBOOK* pbook = dynamic_cast<TESObjectBOOK*>(pquickItem);
-                        if (pbook && pbook->GetScroll() && pbook->GetFormEnchanting())
-                        {
-                            pPlayer->SetSelectedScroll(pbook);
-                            bScroll = true;
-                        }
-                    }
-                    if (!bScroll)
-                    {
-                        InventoryChanges* pinventory = InventoryChanges::GetInventoryChanges(pPlayer, pPlayer->HasContainer());
-                        if (pinventory)
-                        {
-                            ItemChange* pchange = pinventory->GetQuickKeyItem((TESBoundObject*)pquickItem, QuickKeysMenu::GetCurrentKey());
-                            if (pchange)
-                            {
-                            if (pchange->GetWorn(false))
-                            {
-                                bool bUnequip = true;
-                                if (pPlayer->GetCurrentAIProcess()->GetCurrentTorch(false)
-                                    && pchange->pContainerObj == pPlayer->GetCurrentAIProcess()->GetCurrentTorch(false)->pContainerObj
-                                    && !pPlayer->GetCurrentAIProcess()->GetCurrentTorch(false))
-                                    bUnequip = false;
-                                if ((!pPlayer->GetCurrentAIProcess()->GetCurrentShield(false)
-                                        || pchange->GetItemChangeObject() != pPlayer->GetCurrentAIProcess()->GetCurrentShield(false)->GetItemChangeObject()
-                                        || pPlayer->GetCurrentAIProcess()->GetCurrentShield(false))
-                                    && bUnequip && pPlayer->GetAnimAction() == ANIM_ACTION_NONE)
-                                {
-                                    QuickKeysMenu::UpdateQuickKeyText(QuickKeyList[QuickKeysMenu::GetCurrentKey()].m_pkHead->m_element, true, 0);
-                                    pPlayer->UnEquipObject(pchange->GetContainerObject(), pchange->GetCount(), pchange->pExtraObjectList->GetItem(), false, false, false);
-                                    pPlayer->CheckShieldTorch(0, 0);
-                                }
-                            }
-                            else if (pPlayer->GetAnimAction() != ANIM_ACTION_NONE && (pquickItem->GetFormType() == ARMO_ID || pquickItem->GetFormType() == WEAP_ID))
-                            {
-                                if (pquickItem->GetFormType() == ARMO_ID)
-                                    Interface::ShowText(sAnimationCanNotEquipArmor.uValue.str, 0, 1, -1.0f);
-                                else if (pquickItem->GetFormType() == WEAP_ID)
-                                    Interface::ShowText(sAnimationCanNotEquipWeapon.uValue.str, 0, 1, -1.0f);
-                            }
-                            else
-                            {
-                                QuickKeysMenu::HideSelectionMenu();
-                                QuickKeysMenu::bApplied = true;
-                                QuickKeysMenu::UpdateQuickKeyText(QuickKeyList[QuickKeysMenu::GetCurrentKey()].m_pkHead->m_element, true, 1);
-                                pPlayer->EquipObject(pchange->GetContainerObject(), pchange->GetCount(), pchange->pExtraObjectList->GetItem(), 1, false);
-                                pPlayer->CheckShieldTorch(pchange->GetContainerObject(), 0);
-                            }
-                            delete pchange;
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    if (pPlayer->GetSelectedScroll())
-                        pPlayer->SetSelectedScroll(0);
-                    pPlayer->SetSelectedSpell(dynamic_cast<SpellItem*>(pquickItem));
-                }
-                BaseProcess* pProcess = pPlayer->GetCurrentAIProcess();
-                if (pProcess)
-                    pProcess->RefreshMagicShaderEffects(pPlayer, true, true, false);
-            }
-        }
+        QuickKeysMenu::ApplyKey();
     }
     // in the inventory and magic menus Y holds the selection menu open
     else if (QuickKeysMenu::QuickKeyReleased())

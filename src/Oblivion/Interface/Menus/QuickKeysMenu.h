@@ -170,6 +170,10 @@ public:
 #ifdef TES4_GAMEPAD_UI
     // The XENON CheckQuickKeys: the d-pad picks the key, Y holds the selection open in the item menus.
     static void CheckPadQuickKeys();
+    // Equips, unequips or readies the current key's forms.
+    static void ApplyKey();
+    // The quick key wheel: applies quick key aiKey (0-7) at once.
+    static void UseQuickKey(SInt32 aiKey);
 #endif
     // Name src: OR PDB.
     // FUNCTION PC1.2.1 0x005C1000 XB1.2.1 0x8233CA60 PC1.2 0x005C0E80 PC1.1 0x005B1E40 PC1.0 0x005B21B0 XB1.0 ?.

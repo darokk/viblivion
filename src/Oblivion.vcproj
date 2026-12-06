@@ -1581,6 +1581,14 @@
 				>
 			</File>
 			<File
+				RelativePath="Oblivion\Interface\QuickWheelMenu.cpp"
+				>
+			</File>
+			<File
+				RelativePath="Oblivion\Interface\QuickWheelMenu.h"
+				>
+			</File>
+			<File
 				RelativePath="Oblivion\Interface\PadKeyboardMenu.cpp"
 				>
 			</File>

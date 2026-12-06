@@ -4,6 +4,9 @@
 #include "OBSE/Hooks.h"
 #include "OBSE/Ext_CustomSpellIcons.h"
 #endif
+#ifdef TES4_GAMEPAD_UI
+#include "Oblivion/Interface/QuickWheelMenu.h"
+#endif
 #include "BSHavok/bhkCharacterController.h"
 #include "BSHavok/bhkCollisionObject.h"
 #include "BSHavok/bhkEntityListener.h"
@@ -5631,7 +5634,18 @@ void PlayerCharacter::Update(float afDelta)
                 else if (QuickKeysMenu::bMenuVisible)
                     QuickKeysMenu::HideSelectionMenu();
             }
+#ifdef TES4_GAMEPAD_UI
+            // With the pad, View tapped opens the quick key wheel and held opens Wait (Wait on another pad button
+            // or a key works as before).
+            bool bRestPressed;
+            if (PAD_UI() && pControls->GetControl(UACTN_RESTMENU, DEVICE_JOYSTICK) == 6)   // 6: View (SetXboxJoystickDefaults)
+                bRestPressed = QuickWheelMenu::ViewButton(pControls, !bControlsDisabled);
+            else
+                bRestPressed = pControls->GetUserAction(UACTN_RESTMENU, TF_PRESSED);
+            if (bRestPressed && !bControlsDisabled)
+#else
             if (pControls->GetUserAction(UACTN_RESTMENU, TF_PRESSED) && !bControlsDisabled)
+#endif
             {
                 if (idaysinprison)
                     Interface::CreateMessageMenu(sNoWaitInJail.uValue.str, 0, 1, sOk.uValue.str, 0);

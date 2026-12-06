@@ -99,6 +99,7 @@ SettingT<INISettingCollection> sHarnessPadScript("sHarnessPadScript:General", ""
 #include "Oblivion/Interface/GamepadUI.h"
 #include "Oblivion/Interface/InterfaceManager.h"
 #include "Oblivion/Interface/MenuConsole.h"
+#include "Oblivion/Interface/QuickWheelMenu.h"
 #include "TESShared/TESObjectCELL.h"
 #include "TESShared/TESScript.h"
 #endif
@@ -1276,6 +1277,14 @@ void FpsUnlock::HarnessTick()
                         BSShaderManager::bBlurShader = atoi(acCmd + 6) != 0 && !BSShaderManager::bHDR;
                         fprintf(stderr, "stats: bloom %d\n", (int)BSShaderManager::bBlurShader);
                     }
+#ifdef TES4_GAMEPAD_UI
+                    else if (!_stricmp(acCmd, "OpenQuickWheel"))
+                        QuickWheelMenu::HarnessOpen();
+                    else if (!_strnicmp(acCmd, "QuickWheelSelect ", 17))
+                        QuickWheelMenu::HarnessSelect(atoi(acCmd + 17));
+                    else if (!_stricmp(acCmd, "QuickWheelUse"))
+                        QuickWheelMenu::HarnessUse();
+#endif
                     else if (!_stricmp(acCmd, "OpenVideoMenu"))
                     {
                         if (VideoMenu::Create())

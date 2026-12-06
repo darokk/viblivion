@@ -162,6 +162,7 @@
 #include "Oblivion/Interface/TextEditMenu.h"
 #ifdef TES4_GAMEPAD_UI
 #include "Oblivion/Interface/PadKeyboardMenu.h"
+#include "Oblivion/Interface/QuickWheelMenu.h"
 #endif
 #include "Oblivion/Interface/Tile.h"
 #include "Oblivion/Interface/Tile3D.h"
@@ -429,6 +430,8 @@ Menu* MenuManager::CreateMenuByClass(SInt32 aiMenuClass)
 #ifdef TES4_GAMEPAD_UI
     case PadKeyboardMenu::CLASS:
         return new PadKeyboardMenu;
+    case QuickWheelMenu::CLASS:
+        return new QuickWheelMenu;
 #endif
     default:
         Warning("Unknown menu class!");

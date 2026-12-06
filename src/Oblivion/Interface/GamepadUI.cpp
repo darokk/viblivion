@@ -352,6 +352,22 @@ static const char* GlyphName(const char* apFile)
 
 bool GamepadUI::GlyphTexture(const char* apFile, char* apOut, UInt32 auiSize)
 {
+    // the port's own menu art (the quick key wheel's vib_*.dds), for every pad family
+    const char* pBase = apFile;
+    for (const char* p = apFile; p && *p; p++)
+    {
+        if (*p == '\\' || *p == '/')
+            pBase = p + 1;
+    }
+    if (pBase && !_strnicmp(pBase, "vib_", 4) && *port::GlyphDir())
+    {
+        char acUi[64];
+        strncpy(acUi, pBase, sizeof(acUi) - 1);
+        acUi[sizeof(acUi) - 1] = 0;
+        _strlwr(acUi);
+        SInt32 iUi = _snprintf(apOut, auiSize, "%sui/%s", port::GlyphDir(), acUi);
+        return iUi >= 0 && (UInt32)iUi < auiSize;
+    }
     const char* pFolder = kapGlyphFolder[s_iGlyphFamily];
     const char* pName = pFolder ? GlyphName(apFile) : 0;
     const char* pDir = pName ? port::GlyphDir() : "";
