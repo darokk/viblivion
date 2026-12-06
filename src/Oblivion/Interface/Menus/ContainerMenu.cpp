@@ -55,6 +55,8 @@ NiTPointerListBase<DFALL<ContainerItemAndIndex * >, ContainerItemAndIndex * >::~
 }
 
 #ifdef TES4_GAMEPAD_UI
+// The container held nothing when the menu opened: taking its last item back does not close it.
+static bool s_bOpenedEmpty;
 // Whether a looted container still holds anything its list would show (as UpdateList filters it).
 static bool ContainerHasItems(TESObjectREFR* apRef)
 {
@@ -567,6 +569,9 @@ Tile* ContainerMenu::Create(TESObjectREFR* apContainer, bool abBarter, bool abis
     else
         ptile->Set(Tile::eUser9, 1.0f);
     pme->pContainer = apContainer;
+#ifdef TES4_GAMEPAD_UI
+    s_bOpenedEmpty = !ContainerHasItems(apContainer);   // an empty container stays open for depositing
+#endif
     ptile->Set(Tile::eUser7, (float)((pme->bContainerShown != 0) + 1));
     pme->pScrollBar->Set(Tile::eUser5, 0.0f);
     if (pme->bIsBarter)
@@ -963,7 +968,7 @@ void ContainerMenu::DoClick(SInt32 aiID, Tile* apTarget)
                     ResetQuantities();
                     UpdateList();
 #ifdef TES4_GAMEPAD_UI
-                    if (PAD_UI() && !bIsBarter && !bIsPickPocket && psource != pPlayer && !ContainerHasItems(pContainer))
+                    if (PAD_UI() && !bIsBarter && !bIsPickPocket && !s_bOpenedEmpty && psource != pPlayer && !ContainerHasItems(pContainer))
                     {
                         delete pitem;
                         Close();   // nothing left to take

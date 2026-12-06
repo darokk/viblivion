@@ -8,7 +8,7 @@ usage: python -I toolchain/tools/make_deck_glyphs.py <folder of the dark set's 2
 Writes the game's names: icon_xbox_<button>.dds (32 px) and _large (64 px), the all_xbox_buttons.dds strip
 (1024 x 64, twelve 64 px cells), and hud_xbox_<button>.dds (64 px, the art in the 42 x 35 corner the HUD and the
 container menu show). Also writes the hud_xbox files for the other families from their 64 px icons, since the game
-looks for every family's hud_xbox art once it is replaced. The art fills 7/8 of a cell, as the retail Xbox art does.
+looks for every family's hud_xbox art once it is replaced. Each button keeps the retail Xbox art's size (BOX).
 """
 import os, sys
 from PIL import Image, ImageFilter
@@ -24,7 +24,13 @@ STRIP = ['x', 'y', 'a', 'b', 'rt', 'lt', 'lb', 'rb', 'ls', 'rs', 'back', 'forwar
 # hud_xbox_<name> -> button; the HUD frames and the container's tab switch show lt and rt.
 HUD = {'l': 'ls', 'r': 'rs', 'lb': 'lb', 'rb': 'rb', 'lt': 'lt', 'rt': 'rt'}
 HUD_BOX = (42, 35)
-FILL = 7 / 8
+# The box each button's art fits in a 64 px cell (atlas and _large icons): the retail Xbox art's sizes, the face buttons
+# at 42 so stacked hints (44 px apart, xbox_floating_hint.xml) keep a gap, nothing taller than a hint row.
+BOX = {'a': (42, 42), 'b': (42, 42), 'x': (42, 42), 'y': (42, 42), 'lt': (46, 44), 'rt': (46, 44),
+       'lb': (54, 40), 'rb': (54, 40), 'ls': (58, 44), 'rs': (58, 44), 'back': (42, 34), 'forward': (42, 34)}
+# The 32 px icons (button prefabs that show one glyph at a time): a little fuller, as the retail ones are.
+SMALL_BOX = {'a': (28, 28), 'b': (28, 28), 'x': (28, 28), 'y': (28, 28), 'lt': (27, 30), 'rt': (27, 30),
+             'lb': (31, 24), 'rb': (31, 24), 'ls': (31, 26), 'rs': (31, 26), 'back': (25, 21), 'forward': (25, 21)}
 RIM_COLOUR = (236, 226, 200)
 RIM_ALPHA = 200
 RIM_WIDTH = 7   # px at the 256 px source size: about one pixel in a 32 px icon
@@ -53,10 +59,9 @@ def fit(art, box_w, box_h):
     return out
 
 
-def cell(art, size):
+def cell(art, size, box):
     img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    inner = round(size * FILL)
-    g = fit(art, inner, inner)
+    g = fit(art, box[0], box[1])
     img.alpha_composite(g, ((size - g.width) // 2, (size - g.height) // 2))
     return img
 
@@ -81,11 +86,11 @@ def main():
     os.makedirs(out, exist_ok=True)
     arts = {b: load(folder, b) for b in SOURCES}
     for b, art in arts.items():
-        save(cell(art, 32), os.path.join(out, f'icon_xbox_{b}.dds'))
-        save(cell(art, 64), os.path.join(out, f'icon_xbox_{b}_large.dds'))
+        save(cell(art, 32, SMALL_BOX[b]), os.path.join(out, f'icon_xbox_{b}.dds'))
+        save(cell(art, 64, BOX[b]), os.path.join(out, f'icon_xbox_{b}_large.dds'))
     strip = Image.new('RGBA', (1024, 64), (0, 0, 0, 0))
     for i, b in enumerate(STRIP):
-        strip.alpha_composite(cell(arts[b], 64), (i * 64, 0))
+        strip.alpha_composite(cell(arts[b], 64, BOX[b]), (i * 64, 0))
     save(strip, os.path.join(out, 'all_xbox_buttons.dds'))
     for name, b in HUD.items():
         save(hud(arts[b]), os.path.join(out, f'hud_xbox_{name}.dds'))
