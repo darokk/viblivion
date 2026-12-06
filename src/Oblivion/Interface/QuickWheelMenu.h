@@ -44,8 +44,7 @@ private:
 
     Tile* pCenter;              // the wheel's centre: everything is placed around it
     Tile* pBackground;
-    Tile* pName;                // the selected slot's contents
-    Tile* pDetail;              // its key number, or "Empty"
+    Tile* pName;                // the selected slot's contents, or "Empty"
     Tile* pHints;
     Tile* pVignette;
     Tile* pHubIcon;             // the selected slot's icon, large in the hub

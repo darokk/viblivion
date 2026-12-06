@@ -33,7 +33,6 @@ static const char kacXML[] = R"XML(
 	<locus> &true; </locus>
 	<explorefade> 0.12 </explorefade>
 	<user0> </user0>
-	<user1> </user1>
 	<user2> </user2>
 	<rect name="qw_center">
 		<id> 1 </id>
@@ -64,16 +63,6 @@ static const char kacXML[] = R"XML(
 			<font> 1 </font>
 			<justify> &center; </justify>
 			<red> 92 </red> <green> 48 </green> <blue> 26 </blue> <alpha> 255 </alpha>
-			<depth> 3 </depth>
-			<x> 0 </x>
-			<y> <copy src="me()" trait="height"/> <mul> -0.5 </mul> <add src="me()" trait="user0"/> </y>
-		</text>
-		<text name="qw_detail">
-			<id> 4 </id>
-			<string> <copy src="QuickWheelMenu" trait="user1"/> </string>
-			<font> 3 </font>
-			<justify> &center; </justify>
-			<red> 117 </red> <green> 59 </green> <blue> 33 </blue> <alpha> 255 </alpha>
 			<depth> 3 </depth>
 			<x> 0 </x>
 			<y> <copy src="me()" trait="height"/> <mul> -0.5 </mul> <add src="me()" trait="user0"/> </y>
@@ -160,10 +149,9 @@ static const float kfBadgePx = 64.0f;
 static const float kfBadgeRing = 205.0f;
 static const float kfBadgeAngle = 0.30f;    // radians clockwise of the slot's middle
 static const float kfHubIcon = 54.0f;
-static const float kfHubIconY = -50.0f;
-static const float kfNameY = 4.0f;
-static const float kfDetailY = 50.0f;
-static const float kfNameWrap = 172.0f;
+static const float kfHubIconY = -34.0f;
+static const float kfNameY = 24.0f;
+static const float kfNameWrap = 160.0f;
 static const float kfHintsY = 268.0f;       // below the wheel (its brass rim is at 245)
 static const float kfVignettePx = 256.0f;
 static const float kfStickOn = 0.45f;       // a stick past this picks the slot it points at
@@ -174,7 +162,7 @@ static SInt32 s_iLastSlot;   // the wheel opens on it
 
 QuickWheelMenu::QuickWheelMenu()
 {
-    pCenter = pBackground = pName = pDetail = pHints = pVignette = pHubIcon = 0;
+    pCenter = pBackground = pName = pHints = pVignette = pHubIcon = 0;
     memset(apSlots, 0, sizeof(apSlots));
     memset(apGlow, 0, sizeof(apGlow));
     memset(apIcon, 0, sizeof(apIcon));
@@ -200,7 +188,6 @@ void QuickWheelMenu::AttachTileByID(SInt32 aiID, Tile* apTile)
     case 1: pCenter = apTile; break;
     case 2: pBackground = apTile; break;
     case 3: pName = apTile; break;
-    case 4: pDetail = apTile; break;
     case 5: pHints = apTile; break;
     case 6: pVignette = apTile; break;
     case 7: pHubIcon = apTile; break;
@@ -326,8 +313,6 @@ bool QuickWheelMenu::Open()
         pMenu->pName->Set(Tile::eWrapWidth, kfNameWrap * s);
         pMenu->pName->Set(Tile::eUser0, kfNameY * s);
     }
-    if (pMenu->pDetail)
-        pMenu->pDetail->Set(Tile::eUser0, kfDetailY * s);
     if (pMenu->pHints)
         pMenu->pHints->Set(Tile::eY, kfHintsY * s);
     pMenu->Fill();
@@ -387,7 +372,6 @@ void QuickWheelMenu::Select(SInt32 aiSlot)
     iSelected = aiSlot;
     const NiTPointerList<TESForm*>& rList = QuickKeyList[aiSlot];
     char acName[256];
-    char acDetail[64];
     acName[0] = 0;
     if (rList.m_pkHead && rList.m_pkHead->m_element)
     {
@@ -399,15 +383,14 @@ void QuickWheelMenu::Select(SInt32 aiSlot)
     }
     else
         _snprintf(acName, sizeof(acName) - 1, "Empty");
-    _snprintf(acDetail, sizeof(acDetail) - 1, "Quick Key %d", aiSlot + 1);
     acName[sizeof(acName) - 1] = 0;
-    acDetail[sizeof(acDetail) - 1] = 0;
     if (GetMenuTile())
     {
         GetMenuTile()->Set(Tile::eUser0, acName);
-        GetMenuTile()->Set(Tile::eUser1, acDetail);
         GetMenuTile()->Set(Tile::eUser2, aacIcon[aiSlot][0] ? aacIcon[aiSlot] : " ");
     }
+    if (pHubIcon)   // a blank filename keeps the last texture: hide it instead
+        pHubIcon->Set(Tile::eAlpha, aacIcon[aiSlot][0] ? 255.0f : 0.0f);
 }
 
 // The stick's direction picks the slot it points at; back inside the dead zone the selection stays.
