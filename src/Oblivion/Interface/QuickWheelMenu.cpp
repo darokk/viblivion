@@ -15,6 +15,7 @@
 #include "TESShared/Magic/SpellItem.h"
 #include "TESShared/TESFullName.h"
 #include "TESShared/TESObject.h"
+#include "TESShared/Settings/XINISetting.h"
 #ifdef TES4_OBSE
 #include "OBSE/Ext_CustomSpellIcons.h"
 #endif
@@ -155,7 +156,11 @@ static const float kfNameWrap = 160.0f;
 static const float kfHintsY = 268.0f;       // below the wheel (its brass rim is at 245)
 static const float kfVignettePx = 256.0f;
 static const float kfStickOn = 0.45f;       // a stick past this picks the slot it points at
-static const UInt32 kuiHoldMs = 400;        // View held this long: Wait
+static const UInt32 kuiKeyFreshMs = 250;    // a key press older than this (made in another menu) is dropped
+
+// G: unbound in the game's defaults. Steam Input can bind any key to a Deck back button.
+SettingT<INISettingCollection> iQuickWheelKey("iQuickWheelKey:Controls", (SInt32)0x22);
+static UInt32 s_uiKeyTime;   // the wheel key's last press (0: none waiting)
 
 static QuickWheelMenu* s_pOpen;
 static SInt32 s_iLastSlot;   // the wheel opens on it
@@ -457,6 +462,12 @@ void QuickWheelMenu::DoIdle()
 {
     if (s_pOpen != this)
         return;
+    if (s_uiKeyTime)   // the key again closes the wheel
+    {
+        s_uiKeyTime = 0;
+        Close(true);
+        return;
+    }
     UpdateSelection();
     Animate();
 }
@@ -511,30 +522,24 @@ void QuickWheelMenu::HarnessUse()
         s_pOpen->DoGamepad(Interface::eButtonA, 1.0f);
 }
 
-bool QuickWheelMenu::ViewButton(Controls* apControls, bool abCanOpen)
+UInt32 QuickWheelMenu::Key()
 {
-    static bool s_bWasDown;
-    static bool s_bArmed;
-    static UInt32 s_uiDownTime;
-    bool bDown = apControls && (apControls->GetButtonStateChecked(7) & 8) != 0;   // View (Back)
-    bool bRest = false;
-    if (bDown && !s_bWasDown)
-    {
-        s_bArmed = true;
-        s_uiDownTime = GetTickCount();
-    }
-    else if (bDown && s_bArmed && GetTickCount() - s_uiDownTime >= kuiHoldMs)
-    {
-        s_bArmed = false;
-        bRest = true;
-    }
-    else if (!bDown && s_bWasDown && s_bArmed)
-    {
-        s_bArmed = false;
-        if (abCanOpen)
-            Open();
-    }
-    s_bWasDown = bDown;
-    return bRest;
+    SInt32 iKey = iQuickWheelKey.uValue.i;
+    return iKey > 0 && iKey < 256 ? (UInt32)iKey : 0;
+}
+
+void QuickWheelMenu::KeyPressed()
+{
+    s_uiKeyTime = GetTickCount() | 1;
+}
+
+void QuickWheelMenu::CheckKey(bool abCanOpen)
+{
+    if (!s_uiKeyTime)
+        return;
+    bool bFresh = GetTickCount() - s_uiKeyTime < kuiKeyFreshMs;
+    s_uiKeyTime = 0;
+    if (bFresh && abCanOpen)
+        Open();
 }
 #endif

@@ -5635,17 +5635,9 @@ void PlayerCharacter::Update(float afDelta)
                     QuickKeysMenu::HideSelectionMenu();
             }
 #ifdef TES4_GAMEPAD_UI
-            // With the pad, View tapped opens the quick key wheel and held opens Wait (Wait on another pad button
-            // or a key works as before).
-            bool bRestPressed;
-            if (PAD_UI() && pControls->GetControl(UACTN_RESTMENU, DEVICE_JOYSTICK) == 6)   // 6: View (SetXboxJoystickDefaults)
-                bRestPressed = QuickWheelMenu::ViewButton(pControls, !bControlsDisabled);
-            else
-                bRestPressed = pControls->GetUserAction(UACTN_RESTMENU, TF_PRESSED);
-            if (bRestPressed && !bControlsDisabled)
-#else
-            if (pControls->GetUserAction(UACTN_RESTMENU, TF_PRESSED) && !bControlsDisabled)
+            QuickWheelMenu::CheckKey(!bControlsDisabled);   // the quick key wheel's key (a Deck back button)
 #endif
+            if (pControls->GetUserAction(UACTN_RESTMENU, TF_PRESSED) && !bControlsDisabled)
             {
                 if (idaysinprison)
                     Interface::CreateMessageMenu(sNoWaitInJail.uValue.str, 0, 1, sOk.uValue.str, 0);

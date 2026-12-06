@@ -20,7 +20,7 @@ included.
 - Video settings apply live, with resolution scale, adaptive resolution and UI scale.
 - HDR and anti-aliasing together.
 - Controller support in every menu, with an on-screen keyboard and Xbox, Switch or Steam Deck button prompts.
-- Quick key wheel on the pad: tap View, pick a slot with the right stick, A uses it, B closes; hold View to wait.
+- Quick key wheel on the pad: press its key (`iQuickWheelKey` under `[Controls]`, G by default; on the Steam Deck bind a back button to G in Steam Input), pick a slot with the right stick, A uses it, B or the key again closes. View stays Wait.
 - OBSE script mods work without OBSE. OBSE plugins (.dll) won't load because they patch the original 32-bit exe.
   I'll look to port over the most popular plugins' features. Built in so far: CustomSpellIcons (Druid Mod Remade,
   Paladin Mod), the Universal Silent Voice reading time for unvoiced lines, and the Unofficial Oblivion Patch's jail and

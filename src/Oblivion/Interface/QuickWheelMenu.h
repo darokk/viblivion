@@ -1,6 +1,7 @@
-// Quick key wheel for the pad (TES4_GAMEPAD_UI): View opens the eight quick keys as a wheel in the middle of the
-// screen (the game pauses as for any menu), the right stick (or the left, or the d-pad) picks a slot, A uses it and B
-// or View closes. Holding View opens Wait as it used to. The slots sit where the d-pad's directions do: up is key 1.
+// Quick key wheel for the pad (TES4_GAMEPAD_UI): its key (iQuickWheelKey:Controls, G by default; on the Deck a back
+// button bound to it in Steam Input) opens the eight quick keys as a wheel in the middle of the screen (the game pauses
+// as for any menu), the right stick (or the left, or the d-pad) picks a slot, A uses it and B or the key again closes.
+// The slots sit where the d-pad's directions do: up is key 1.
 #ifndef OBLIVION_INTERFACE_QUICKWHEELMENU_H
 #define OBLIVION_INTERFACE_QUICKWHEELMENU_H
 
@@ -23,9 +24,12 @@ public:
     virtual bool DoGamepad(Interface::enumGamepadButtons aiButton, float afValue);
     virtual void DoIdle();
 
-    // PlayerCharacter::Update, out of menu mode with the pad in use: View tapped opens the wheel; true when View was
-    // held long enough for Wait (the caller then runs the rest menu as for UACTN_RESTMENU).
-    static bool ViewButton(Controls* apControls, bool abCanOpen);
+    // The wheel's key as a DirectInput scan code. Controls::PollPads skips it when deciding whether the keyboard
+    // took the menus from the pad, and reports its presses here.
+    static UInt32 Key();
+    static void KeyPressed();
+    // PlayerCharacter::Update, out of menu mode: the key just pressed opens the wheel.
+    static void CheckKey(bool abCanOpen);
     static bool IsOpen();
     // The harness (no pad of its own under Steam): opens the wheel, moves its selection.
     static bool HarnessOpen() { return Open(); }

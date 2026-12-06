@@ -486,6 +486,7 @@ void Controls::Poll(float afTime, bool abDoSwapsOnDisconnect, bool abClearOnSwap
 #endif
 #ifdef TES4_GAMEPAD_UI
 #include "Oblivion/Misc/Main.h"
+#include "Oblivion/Interface/QuickWheelMenu.h"
 
 bool Controls::PadUI()
 {
@@ -531,8 +532,12 @@ void Controls::PollPads()
     bool bKeysUsed = abs(mouseState[0].lX) + abs(mouseState[0].lY) > 3 || mouseState[0].lZ;
     for (SInt32 i = 0; i < 8 && !bKeysUsed; i++)
         bKeysUsed = (mouseState[0].rgbButtons[i] & 0x80) && !(mouseState[1].rgbButtons[i] & 0x80);
+    // the quick key wheel's key (on the Deck, a back button Steam Input turns into a key press) leaves the menus to the pad
+    UInt32 uiWheelKey = QuickWheelMenu::Key();
+    if (uiWheelKey && (keyboardState[0][uiWheelKey] & 0x80) && !(keyboardState[1][uiWheelKey] & 0x80))
+        QuickWheelMenu::KeyPressed();
     for (SInt32 i = 0; i < 256 && !bKeysUsed; i++)
-        bKeysUsed = (keyboardState[0][i] & 0x80) && !(keyboardState[1][i] & 0x80);
+        bKeysUsed = i != (SInt32)uiWheelKey && (keyboardState[0][i] & 0x80) && !(keyboardState[1][i] & 0x80);
     if (bPadUsed)
         s_bPadUsedLast = true;
     else if (bKeysUsed)
